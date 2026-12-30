@@ -17,7 +17,7 @@ use serde_json::Value;
 use crate::support::ts_root;
 
 fn script() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/oracle/F.4-local.ts")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/F.4-local.ts")
 }
 
 fn bun(args: &[&str]) -> Option<Command> {

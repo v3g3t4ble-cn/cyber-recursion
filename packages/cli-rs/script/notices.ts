@@ -1,9 +1,6 @@
 // Writes the third-party notices a release archive of opencode-native carries:
-//   THIRD-PARTY-NOTICES.txt   the licence texts of the crates linked into the binary for one target, and of the
-//                             highlight queries compiled into it, each text once with what it covers
+//   THIRD-PARTY-NOTICES.txt   licence texts for the crates linked into the binary
 //   RUST-LIBRARY-NOTICES.html the Rust standard library's, as the toolchain ships them
-// The texts of the OpenTUI library opentui-sys links are its release zip's (script/opentui-native.ts).
-//
 // Usage: bun run script/notices.ts <rust-target> <directory>
 //
 // A crate's texts are the licence files in its package. About 35 crates are published without one, so theirs come from
@@ -16,12 +13,6 @@ if (!target || !directory) throw new Error("usage: bun run script/notices.ts <ru
 
 // By exact version, so an upgrade looks again.
 const elsewhere: Record<string, string[]> = {
-  // The package names a repository that moved.
-  "tree-sitter-diff@0.1.0": [
-    "https://raw.githubusercontent.com/tree-sitter-grammars/tree-sitter-diff/4867e8470e1b0ad7364c4e3ffab762c361bbb635/LICENSE",
-  ],
-  // The package records no commit.
-  "tree-sitter-vim@0.4.0": ["https://raw.githubusercontent.com/tree-sitter-grammars/tree-sitter-vim/v0.4.0/LICENSE"],
   // The repository states the licences (Zlib, Apache-2.0 or MIT) and has no text of them.
   ...Object.fromEntries(
     ["objc2-core-foundation@0.3.2", "objc2-core-services@0.3.2"].map((crate) => [
@@ -66,18 +57,6 @@ const missing: string[] = []
 await Promise.all(
   crates.map(async (item) => add(`${item.name} ${item.version}`, (await packaged(item)) ?? (await upstream(item)))),
 )
-const queries: { filetype: string; sources: string[] }[] = await Bun.file(`${root}/assets/queries/manifest.json`).json()
-// OpenTUI's own copies (`@opentui/core@…`) are under its licence, in its zip.
-const repositories = new Set(
-  queries
-    .flatMap((query) => query.sources.filter((source) => source.startsWith("https:")))
-    .map((source) => source.split("/queries/")[0]),
-)
-await Promise.all(
-  [...repositories].map(async (base) =>
-    add(`highlight queries from ${base}`, await fetched(names.map((name) => `${base}/${name}`))),
-  ),
-)
 if (missing.length) {
   console.error(
     `notices: no licence text found for:\n  ${missing.sort().join("\n  ")}\nAdd each to \`elsewhere\` in script/notices.ts.`,
@@ -89,7 +68,7 @@ const sections = [...covers].map(([text, users]) => `${[...users].sort().join("\
 await Bun.write(
   path.join(directory, "THIRD-PARTY-NOTICES.txt"),
   [
-    `Third-party notices for opencode-native (${target})\n\nEach section names what it covers, then gives the licence text. OpenTUI's native library has its own in licenses/,\nand the Rust standard library in RUST-LIBRARY-NOTICES.html.\n`,
+    `Third-party notices for opencode-native (${target})\n\nEach section names what it covers, then gives the licence text. See the Rust standard library notices in RUST-LIBRARY-NOTICES.html.\n`,
     ...sections,
   ].join(`\n${"=".repeat(80)}\n`),
 )

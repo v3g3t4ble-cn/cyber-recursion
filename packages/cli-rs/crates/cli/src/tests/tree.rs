@@ -40,7 +40,7 @@ fn compare_command(path: &str, ts: &Value, spec: &Spec, diffs: &mut Vec<String>)
     compare(&format!("{path} hidden"), &Value::from(ts["hidden"].as_bool().unwrap_or(false)), &node["hidden"], diffs);
     let expected: Vec<&str> =
         ts["commands"].as_array().unwrap().iter().filter_map(|sub| sub["name"].as_str()).collect();
-    let commands: Vec<&Spec> = spec.commands.iter().filter(|sub| !sub.own).collect();
+    let commands: Vec<&Spec> = spec.commands.iter().collect();
     let actual: Vec<&str> = commands.iter().map(|sub| sub.name).collect();
     if expected != actual {
         diffs.push(format!("{path}: subcommands: TypeScript {expected:?}, Rust {actual:?}"));

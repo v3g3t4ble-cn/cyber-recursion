@@ -7,7 +7,6 @@ import os from "node:os"
 import path from "node:path"
 import { build } from "vite"
 import { Script } from "@opencode/script"
-import { embed } from "@opencode/script/highlights"
 import pkg from "../package.json"
 import { collectNodeAssets, copyNodeAssets, hashNodeAssets, seaAssetMap } from "./node-assets"
 import { appArchiveAsset, mainConfig } from "../vite.node.config"
@@ -15,7 +14,6 @@ import { nodeExecArgv, nodeTarget, type NodeTarget } from "../src/node/target"
 import { buildAppArchive } from "./app-assets"
 import { verifyArtifact } from "./verify-artifact"
 import { NativeArch } from "../../../script/native-arch"
-import { bundledModelsSnapshot, compiledModelsSnapshotModule } from "../../core/script/models-snapshot"
 
 const NODE_VERSION = "26.4.0"
 const dir = path.resolve(import.meta.dirname, "..")
@@ -32,7 +30,6 @@ const single = process.argv.includes("--single")
 const skipInstall = process.argv.includes("--skip-install")
 const skipWebUi = process.argv.includes("--skip-web-ui")
 const appArchiveOnly = process.argv.includes("--app-archive-only")
-const highlights = Script.preview ? undefined : embed(process.env.OPENCODE_RELEASE_NOTES)
 const requestedArchive = process.env.OPENCODE_APP_ARCHIVE
 const archivePath = requestedArchive ? path.resolve(dir, requestedArchive) : undefined
 const requested = process.env.OPENCODE_TARGET
@@ -64,7 +61,6 @@ if (targets.length === 0) {
 if (!bundleOnly && targets.some((target) => target.platform === "darwin" && target.arch === "x64")) {
   throw new Error("Node 26.4 SEA does not support macOS x64")
 }
-const modelsSnapshot = compiledModelsSnapshotModule(await bundledModelsSnapshot())
 const appArchive = archivePath ? await Bun.file(archivePath).bytes() : await buildAppArchive(Script.channel, Script.version, { skipBuild: skipWebUi })
 if (!bundleOnly) await rm(outdir, { recursive: true, force: true })
 const builder =
@@ -75,14 +71,11 @@ const builder =
 // Vite silently rewrites text imports of known asset types (.txt) to asset
 // URL strings when the raw-text plugin doesn't intercept them first — the
 // bundle still builds and `--help` still runs, so only content assertions
-// catch it. Guards the models.dev snapshot and the prompt/tool description
-// text that ships inside the bundle.
+// catch it. Guard the prompt and tool text shipped inside the bundle.
 async function assertTextImportsInlined(bundlePath: string) {
   const bundle = await readFile(bundlePath, "utf8")
   const markers = [
-    { marker: '"H4sI', source: "compiled models-dev snapshot" },
     { marker: "You are an AI agent running in OpenCode", source: "system prompt text" },
-    { marker: "/assets/snapshot", source: "models-dev snapshot inlined as asset URL", forbidden: true },
     { marker: '="/assets/', source: "text import inlined as asset URL", forbidden: true },
   ]
   for (const { marker, source, forbidden } of markers) {
@@ -100,8 +93,6 @@ for (const target of targets) {
   const input = {
     version: Script.version,
     channel: Script.channel,
-    highlights,
-    modelsSnapshot,
     assetHash,
     target,
   }

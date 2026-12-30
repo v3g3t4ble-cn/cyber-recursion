@@ -32,46 +32,18 @@ fn a_command_runs_with_an_argument_that_is_not_utf8() {
     assert_eq!(output.status.code(), Some(1), "{stderr}");
 }
 
-/// The root command uses the inherited working directory even if `PWD` names another one.
+/// A web launch inherits the working directory even if PWD points elsewhere.
 #[test]
 fn the_root_command_ignores_a_stale_pwd() {
     let home = opencode_util::temp::tempdir().unwrap();
-    let output = scratch(
-        Command::new(env!("CARGO_BIN_EXE_opencode-native")).args(["--server", "http://127.0.0.1:1"]),
-        home.path(),
-    )
-    .current_dir(home.path())
-    .env("PWD", home.path().join("missing"))
-    .env("OPENCODE_TS_BIN", "/bin/false")
-    .output()
-    .unwrap();
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!stderr.contains("Failed to change directory"), "{stderr}");
-}
-
-/// A root argument that names no directory, here a mistyped command or a file, shows the help instead of ENOENT.
-#[test]
-fn the_root_command_shows_help_for_a_missing_directory() {
-    let home = opencode_util::temp::tempdir().unwrap();
-    let file = home.path().join("file.txt");
-    std::fs::write(&file, "").unwrap();
-    for argument in [OsStr::new("missing-directory-not-a-command"), file.as_os_str()] {
-        let output = scratch(
-            Command::new(env!("CARGO_BIN_EXE_opencode-native")).arg(argument).args(["--server", "http://127.0.0.1:1"]),
-            home.path(),
-        )
+    let output = scratch(&mut Command::new(env!("CARGO_BIN_EXE_opencode-native")), home.path())
         .current_dir(home.path())
-        .env("OPENCODE_TS_BIN", "/bin/false")
-        .env("NO_COLOR", "1")
+        .env("PWD", home.path().join("missing"))
+        .env("OPENCODE_TS_BIN", "/bin/pwd")
         .output()
         .unwrap();
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert_eq!(output.status.code(), Some(1), "{stderr}");
-        assert!(stdout.contains(" <subcommand> [flags] [<directory>]\n"), "{stdout}");
-        let error = format!("\nERROR\n  No directory or command named \"{}\"\n", argument.to_string_lossy());
-        assert_eq!(stderr, error);
-    }
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), home.path().canonicalize().unwrap().to_string_lossy());
 }
 
 #[test]

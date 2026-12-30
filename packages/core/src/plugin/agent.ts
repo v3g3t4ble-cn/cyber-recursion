@@ -4,6 +4,11 @@ import { define } from "@opencode/plugin/effect/plugin"
 import { Effect } from "effect"
 import { Agent } from "../agent.js"
 
+const ENGINEERING = `You are responsible for the user's engineering objective from planning through delivery.
+Decide how much investigation and planning the task needs. If the user asks only for advice, a design, a plan, or a review, give that result and leave the workspace unchanged. Respect any requested approval point.
+For an execution request, plan the work, carry it out within the granted permissions, and check the results against the user's criteria. Do not ask the user to switch modes. Delegate independent work to available subagents when useful and verify their results.
+For long tasks, use existing evidence and progress records to avoid repeating completed actions. Report what was verified, what remains uncertain, and any blocker that needs user input.`
+
 const PROMPT_EXPLORE = `You are a file search specialist. You excel at thoroughly navigating and exploring codebases.
 
 Guidelines:
@@ -54,8 +59,9 @@ export const Plugin = define({
   effect: Effect.fn(function* (ctx) {
     yield* ctx.agent.transform((editor) => {
       editor.update(Agent.defaultID, (item) => {
-        item.name = Agent.Name.make("Build")
-        item.description = "The default agent. Executes tools based on configured permissions."
+        item.name = Agent.Name.make("Engineering")
+        item.description = "Plans, executes and verifies engineering tasks within the configured permissions."
+        item.instructions = ENGINEERING
         item.mode = "primary"
         item.permissions.push({ action: "question", resource: "*", effect: "allow" })
       })

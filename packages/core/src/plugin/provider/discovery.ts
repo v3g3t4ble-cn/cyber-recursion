@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from "node:util"
 import { App } from "../../app.js"
 import { Bus } from "../../bus.js"
 import { Config } from "../../config.js"
+import { ConfigModelApi } from "../../config/model-api.js"
 import { Credential } from "../../credential.js"
 import { AIHttpClient } from "../../effect/app-node-platform.js"
 import { Identity } from "../../identity.js"
@@ -58,11 +59,23 @@ const decodeRejection = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ error: Schema.Struct({ message: Schema.String }) })),
 )
 const decodeID = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmptyString }))
-const OpenAIPage = Schema.Struct({
+const ModelIDPage = Schema.Struct({
   data: Schema.Array(Schema.Unknown),
   has_more: Schema.optional(Schema.NullOr(Schema.Boolean)),
   last_id: Schema.optional(Schema.NullOr(Schema.String)),
 })
+const GeminiPage = Schema.Struct({
+  models: Schema.Array(Schema.Unknown),
+  nextPageToken: Schema.optional(Schema.String),
+})
+const decodeGeminiModel = Schema.decodeUnknownOption(
+  Schema.Struct({
+    name: Schema.NonEmptyString,
+    supportedGenerationMethods: Schema.Array(Schema.String),
+    inputTokenLimit: Count,
+    outputTokenLimit: Count,
+  }),
+)
 const OpenRouterPage = Schema.Struct({
   data: Schema.Array(Schema.Unknown),
   next_page_token: Schema.optional(Schema.NullOr(Schema.String)),
@@ -216,6 +229,9 @@ export const GatewayDiscoveryPlugin = define({
               key: undefined,
               auth: undefined,
             }
+          // A credential can be removed before the provider document has finished reloading.
+          if (ConfigModelApi.owns(target.providerID) && auth.success.credential?.type !== "key")
+            return { target, keep: false, key: undefined, auth: undefined }
           const key = [
             "gateway-discovery",
             target.providerID,
@@ -226,7 +242,18 @@ export const GatewayDiscoveryPlugin = define({
             target.source.format,
             target.url,
           ].join(":")
-          return { target, keep: false, key, auth: auth.success }
+          const format = target.source.format
+          if (format !== "anthropic" && format !== "gemini") return { target, keep: false, key, auth: auth.success }
+          const headers = new Headers(auth.success.headers)
+          if (format === "anthropic" && !headers.has("anthropic-version"))
+            headers.set("anthropic-version", "2023-06-01")
+          const credential = auth.success.credential
+          const apiKey = credential?.type === "key" ? credential.key : target.apiKey
+          if (!target.identity && credential?.type !== "oauth" && apiKey) {
+            headers.delete("authorization")
+            headers.set(format === "anthropic" ? "x-api-key" : "x-goog-api-key", apiKey)
+          }
+          return { target, keep: false, key, auth: { ...auth.success, headers: Object.fromEntries(headers) } }
         }),
       )
       // A different endpoint or account never shows the previous one's models, even while its own list loads.
@@ -318,8 +345,9 @@ export const GatewayDiscoveryPlugin = define({
       ),
       Effect.forkScoped({ startImmediately: true }),
     )
-    // A sign-in or sign-out of an identity, or a switch to another saved key.
-    yield* bus.subscribe(Credential.Event.Switched).pipe(
+    // Editing a saved model API key in place leaves the active credential ID unchanged.
+    yield* bus.subscribe([Credential.Event.Switched, Credential.Event.Updated]).pipe(
+      Stream.filter((event) => event.type === "credential.switched" || ConfigModelApi.owns(event.data.integrationID)),
       Stream.runForEach(() => FiberHandle.run(loading, refresh())),
       Effect.forkScoped({ startImmediately: true }),
     )
@@ -373,9 +401,10 @@ export function fetchModels(
         Effect.timeout("15 seconds"),
       )
   const url = target.url
-  if (target.source.format === "openai")
+  if (target.source.format === "openai" || target.source.format === "anthropic") {
+    const after = target.source.format === "anthropic" ? "after_id" : "after"
     return pages((cursor) =>
-      get(url, OpenAIPage, cursor ? { after: cursor } : {}).pipe(
+      get(url, ModelIDPage, cursor ? { [after]: cursor } : {}).pipe(
         Effect.map((page) => {
           const items = page.data
             .flatMap((raw) => Option.toArray(decodeID(raw)))
@@ -384,6 +413,26 @@ export function fetchModels(
         }),
       ),
     )
+  }
+  // Filter after pagination because a page of embedding models can still lead to one with chat models.
+  if (target.source.format === "gemini")
+    return pages((cursor) =>
+      get(url, GeminiPage, cursor ? { pageToken: cursor } : {}).pipe(
+        Effect.map((page) => ({
+          items: page.models
+            .flatMap((raw) => Option.toArray(decodeGeminiModel(raw)))
+            .map(
+              (model): Listed => ({
+                id: model.name.replace(/^models\//, ""),
+                chat: model.supportedGenerationMethods.includes("generateContent"),
+                ...limit("context", model.inputTokenLimit),
+                ...limit("output", model.outputTokenLimit),
+              }),
+            ),
+          next: page.nextPageToken,
+        })),
+      ),
+    ).pipe(Effect.map((items) => items.filter((item) => item.chat && item.id)))
   if (target.source.format === "openrouter")
     return pages((cursor) =>
       get(url, OpenRouterPage, cursor ? { page_token: cursor } : {}).pipe(

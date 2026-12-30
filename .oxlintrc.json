@@ -80,23 +80,6 @@
         "anti-slop/require-readable-spacing": "warn",
         "anti-slop/require-safety-comment-for-type-assertion": "warn"
       }
-    },
-    {
-      "files": ["packages/tui/src/**"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "@opentui/solid",
-                "importNames": ["useTerminalDimensions", "onResize"],
-                "message": "Each call adds a renderer resize listener. Use useTerminalDimensions from src/util/terminal-dimensions, which shares one listener per renderer."
-              }
-            ]
-          }
-        ]
-      }
     }
   ],
   "ignorePatterns": [
@@ -108,7 +91,6 @@
     "**/sdk.gen.ts",
     "packages/core/src/provider-packages.generated.ts",
     "packages/cli-rs/**",
-    "packages/desktop/**",
     "packages/plugins/figma/skills/**",
     ".agent/**",
     ".agents/**",

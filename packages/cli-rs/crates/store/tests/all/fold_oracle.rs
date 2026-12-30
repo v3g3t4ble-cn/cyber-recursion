@@ -10,8 +10,8 @@ use opencode_api::generated::{SessionID, V2Event};
 use opencode_store::{Catalog, Data, Location, Options, Payload, Shell, State};
 use serde_json::{Map, Value, json};
 
-const FIXTURE: &str = include_str!("../../../../parity/fixtures/F.7/folds.json");
-const DEVIATIONS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../parity/deviations");
+const FIXTURE: &str = include_str!("../folds.json");
+const DEVIATIONS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/deviations");
 const SESSIONS: [&str; 2] = ["ses_a", "ses_b"];
 const DIRECTORY: &str = "/project";
 

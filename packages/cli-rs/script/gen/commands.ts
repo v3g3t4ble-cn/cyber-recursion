@@ -2,7 +2,7 @@
 import { Effect, Exit, Option } from "effect"
 import { GlobalFlag } from "effect/cli"
 import { Commands, PrintLogs } from "../../../cli/src/commands/commands"
-import { records } from "../../parity/lib/records"
+import { records } from "../records"
 
 type Param = {
   readonly _tag: "Single" | "Map" | "Transform" | "Optional" | "Variadic"
@@ -34,7 +34,15 @@ type Node = {
   readonly aliases: ReadonlyArray<Node>
 }
 
-function walk(param: Param, state = { optional: false, min: undefined as number | undefined, max: undefined as number | undefined, repeated: false }): { single: Param; optional: boolean; repeated: boolean; min?: number; max?: number } {
+function walk(
+  param: Param,
+  state = {
+    optional: false,
+    min: undefined as number | undefined,
+    max: undefined as number | undefined,
+    repeated: false,
+  },
+): { single: Param; optional: boolean; repeated: boolean; min?: number; max?: number } {
   if (param._tag === "Single") return { single: param, ...state }
   if (param._tag === "Optional") return walk(param.param, { ...state, optional: true })
   if (param._tag === "Variadic")
@@ -49,7 +57,9 @@ function walk(param: Param, state = { optional: false, min: undefined as number 
 
 // withDefault wraps the parser, so the default is what the param parses to with no input.
 function fallback(param: Param) {
-  const exit = Effect.runSyncExit(param.parse({ flags: {}, arguments: [] }) as Effect.Effect<readonly [unknown, unknown]>)
+  const exit = Effect.runSyncExit(
+    param.parse({ flags: {}, arguments: [] }) as Effect.Effect<readonly [unknown, unknown]>,
+  )
   if (!Exit.isSuccess(exit)) return undefined
   const value = exit.value[1]
   if (Option.isOption(value)) return undefined

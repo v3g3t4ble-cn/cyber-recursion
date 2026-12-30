@@ -1,16 +1,18 @@
 # `@opencode/plugin`
 
-Authoring interfaces and runtime loader support for OpenCode V2 plugins:
+The package provides the following OpenCode V2 plugin interfaces.
 
 - `@opencode/plugin` — [Promise plugin API](./src/README.md)
 - `@opencode/plugin/effect` — [Effect plugin API](./src/effect/README.md)
 - `@opencode/plugin/rpc` — portable RPC contract definitions
-- `@opencode/plugin/tui` — terminal UI plugin API
-- `@opencode/plugin/gui-experimental/*` — generated Psychoscript authoring declarations (`opencode.d.ts`, `types/plugin.d.ts`, `types/ui.d.ts`), `tsconfig.json`, and `plugin.schema.json` for OpenCode Desktop GUI plugins
+- `@opencode/plugin/tui` — terminal plugin API retained for compatibility
+- `@opencode/plugin/gui-experimental/*` — Psychoscript 1.23 declarations and manifest schema for existing GUI plugins
 
-## Desktop GUI Editor Types And Schema (`@opencode/plugin/gui-experimental/*`)
+## Editor support for existing GUI plugins
 
-OpenCode Desktop loads Psychoscript GUI plugins described by a `plugin.toml` manifest. To get TypeScript/JavaScript IntelliSense and TOML validation inside a Psychoscript plugin folder (for example, a `gui/` subfolder inside a hybrid package) without affecting ESM `@opencode/plugin` server/TUI imports, add a scoped `tsconfig.json` in that folder:
+The package includes a snapshot of the Psychoscript authoring files. The web app does not run Psychoscript plugins.
+
+To enable IntelliSense, add a scoped `tsconfig.json` to the plugin folder. This keeps the ambient declarations local to the plugin.
 
 ```json
 // gui/tsconfig.json
@@ -19,21 +21,19 @@ OpenCode Desktop loads Psychoscript GUI plugins described by a `plugin.toml` man
 }
 ```
 
-In `plugin.toml`, point `#:schema` at the bundled JSON schema for editor completion and validation:
+In `plugin.toml`, set `#:schema` to the relative path of the bundled JSON schema for completion and validation.
 
 ```toml
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "my-plugin"
 name = "My Plugin"
 version = "0.1.0"
-contract = "1.22"
+contract = "1.23"
 ```
-
-> Note: `@opencode/plugin/gui-experimental/*` ships editor declarations, `tsconfig.json`, and `plugin.schema.json` (copied from `packages/desktop/plugins/` during `build` and `pack` so the monorepo keeps a single generated source of truth). Export `./gui-experimental` pointing directly at `plugin.toml` on OpenCode Desktop (no dual export).
 
 ## Packaging And Runtime `effect`
 
-When the OpenCode CLI loads server or TUI plugins, it resolves imports of `effect`, exported `effect/*` subpaths, and `@opencode/plugin` entrypoints (including imports from dependencies inside a plugin's `node_modules`) to the host's runtime module instances so fibers, loggers, and `Schema` parsers share one copy.
+When the OpenCode CLI loads server plugins, it resolves imports of `effect`, exported `effect/*` subpaths, and `@opencode/plugin` entrypoints (including imports from dependencies inside a plugin's `node_modules`) to the host's runtime module instances so fibers, loggers, and `Schema` parsers share one copy.
 
 - Declare `"effect": "^4.0.0"` as a `peerDependency` (and `devDependency` for local type-checking and testing) rather than a bundled runtime dependency.
 - Do not bundle `effect` into published plugin files; if you build with a bundler, keep `effect` and `effect/*` external. Two copies of `effect` do not share fiber, logger, or `Schema` internals.

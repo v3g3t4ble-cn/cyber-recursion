@@ -21,8 +21,8 @@ describe("web UI", () => {
       const transform = yield* WebUi.handler({
         assets: {
           "index.html": "<html><body>connect</body></html>",
-          "_assets/app.js": "console.log('connect')",
-          "_assets/app.css": "body { color: black; }",
+          "assets/app.js": "console.log('connect')",
+          "assets/app.css": "body { color: black; }",
           "icons/icon.svg": "<svg></svg>",
           "font.woff2": new Uint8Array([0, 1, 2, 255]),
           "sw.js": "service worker",
@@ -46,8 +46,8 @@ describe("web UI", () => {
           "/",
           "/settings",
           "/workspace/example",
-          "/_assets/app.js",
-          "/_assets/app.css",
+          "/assets/app.js",
+          "/assets/app.css",
           "/icons/icon.svg",
           "/font.woff2",
           "/sw.js",
@@ -112,12 +112,12 @@ describe("web UI", () => {
   test("sends embedded brotli bytes as they are to browsers that accept them", async () => {
     const script = "console.log('compressed')".repeat(50)
     const html = "<html><body>compressed</body></html>"
-    const brotli = { "_assets/app.js": brotliCompressSync(script), "index.html": brotliCompressSync(html) }
+    const brotli = { "assets/app.js": brotliCompressSync(script), "index.html": brotliCompressSync(html) }
 
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const transform = yield* WebUi.handler({ assets: { "_assets/app.js": script, "index.html": html }, brotli })
+          const transform = yield* WebUi.handler({ assets: { "assets/app.js": script, "index.html": html }, brotli })
           const http = yield* NodeHttpServer.make(createServer, { host: "127.0.0.1", port: 0 })
           yield* http.serve(transform(Effect.succeed(HttpServerResponse.empty({ status: 404 }))))
           const origin = HttpServer.formatAddress(http.address)
@@ -130,15 +130,15 @@ describe("web UI", () => {
               return { headers: response.headers, body: new Uint8Array(await response.arrayBuffer()) }
             })
 
-          const encoded = yield* get("/_assets/app.js", "gzip, deflate, br")
+          const encoded = yield* get("/assets/app.js", "gzip, deflate, br")
           expect(encoded.headers.get("content-encoding")).toBe("br")
           expect(encoded.headers.get("vary")).toBe("accept-encoding")
           expect(encoded.headers.get("content-type")).toContain("javascript")
-          expect(encoded.body).toEqual(new Uint8Array(brotli["_assets/app.js"]))
+          expect(encoded.body).toEqual(new Uint8Array(brotli["assets/app.js"]))
 
           yield* Effect.forEach(["gzip", "br;q=0"], (encoding) =>
             Effect.gen(function* () {
-              const plain = yield* get("/_assets/app.js", encoding)
+              const plain = yield* get("/assets/app.js", encoding)
               expect(plain.headers.get("content-encoding")).toBeNull()
               expect(plain.headers.get("vary")).toBe("accept-encoding")
               expect(new TextDecoder().decode(plain.body)).toBe(script)
@@ -153,14 +153,14 @@ describe("web UI", () => {
     )
   })
 
-  test("falls back from API routes to assets and the SPA index", async () => {
+  test("keeps API and asset errors separate from the SPA fallback", async () => {
     const index = path.join(root, "index.html")
     const asset = path.join(root, "app.js")
     await writeFile(index, "<html><body>embedded</body></html>")
     await writeFile(asset, "console.log('embedded')")
     const assets = {
       "index.html": await Bun.file(index).text(),
-      "_assets/app.js": await Bun.file(asset).text(),
+      "assets/app.js": await Bun.file(asset).text(),
       "sw.js": "service worker",
       "registerSW.js": "registration",
       "font.woff2": new Uint8Array([0, 1, 2, 255]),
@@ -207,33 +207,14 @@ describe("web UI", () => {
 
           yield* Effect.forEach(
             [
-              "/_assets/old.js",
-              "/_assets/old.css",
-              "/_assets/missing",
-              "/assets/anomaly-brush.svg.body",
+              "/assets/old.js",
+              "/assets/old.css",
+              "/assets/missing",
+              "/assets/missing.svg",
               "/fonts/missing.woff2",
-              "/i18n/zz.json",
               "/icons/missing.png",
-              "/math/ratex-math.wasm.deflate",
-              "/plugins/context.psbcpack",
-              "/spell/en_US.dic",
-              "/sounds/done.wav",
-              "/snippets/helper.js",
-              "/app.js",
-              "/app_bg.wasm",
-              "/chunk-loader.js",
-              "/split-manifest.json",
-              "/settings.a1b2c3d4e5f6.wasm",
-              "/shared.0123456789ab.wasm",
-              "/settings.webgl.deadbeefcafe.wasm",
-              "/highlights.wasm",
-              "/mermaid.wasm",
-              "/spell.wasm",
-              "/terminal.wasm",
-              "/boot.js",
-              "/warm.js",
+              "/favicon.ico",
               "/manifest.webmanifest",
-              "/themes.json",
               "/LICENSE",
               "/THIRD_PARTY_NOTICES.md",
             ],
@@ -246,7 +227,7 @@ describe("web UI", () => {
               }),
           )
 
-          const script = yield* Effect.promise(() => fetch(`${origin}/_assets/app.js`))
+          const script = yield* Effect.promise(() => fetch(`${origin}/assets/app.js`))
           expect(yield* Effect.promise(() => script.text())).toBe("console.log('embedded')")
           expect(script.headers.get("content-type")).toContain("javascript")
           expect(script.headers.get("cache-control")).toBe("no-cache")
@@ -254,7 +235,7 @@ describe("web UI", () => {
           expect(etag).toMatch(/^"[A-Za-z0-9_-]+"$/)
 
           const revalidated = yield* Effect.promise(() =>
-            fetch(`${origin}/_assets/app.js`, { headers: { "if-none-match": etag! } }),
+            fetch(`${origin}/assets/app.js`, { headers: { "if-none-match": etag! } }),
           )
           expect(revalidated.status).toBe(304)
           expect(revalidated.headers.get("etag")).toBe(etag)
@@ -290,19 +271,20 @@ describe("web UI", () => {
           expect(missingAsset.status).toBe(404)
           expect(missingAsset.headers.get("cache-control")).toBe("no-store")
 
-          const malformed = yield* Effect.promise(() =>
-            new Promise<number>((resolve, reject) => {
-              const socket = createConnection({ host: "127.0.0.1", port: Number(new URL(origin).port) })
-              let data = ""
-              socket.on("connect", () => {
-                socket.write("GET //a:b/api/info HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
-              })
-              socket.on("data", (chunk) => {
-                data += chunk.toString("utf8")
-              })
-              socket.on("end", () => resolve(Number(/^HTTP\/1\.1 (\d{3})/.exec(data)?.[1] ?? 0)))
-              socket.on("error", reject)
-            }),
+          const malformed = yield* Effect.promise(
+            () =>
+              new Promise<number>((resolve, reject) => {
+                const socket = createConnection({ host: "127.0.0.1", port: Number(new URL(origin).port) })
+                let data = ""
+                socket.on("connect", () => {
+                  socket.write("GET //a:b/api/info HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+                })
+                socket.on("data", (chunk) => {
+                  data += chunk.toString("utf8")
+                })
+                socket.on("end", () => resolve(Number(/^HTTP\/1\.1 (\d{3})/.exec(data)?.[1] ?? 0)))
+                socket.on("error", reject)
+              }),
           )
           expect(malformed).toBe(404)
         }),
@@ -310,7 +292,7 @@ describe("web UI", () => {
     )
   })
 
-  test("resolves local disk-backed Rune Web builds dynamically across first build, snippet swaps, and edits", async () => {
+  test("serves new web assets and drops old chunks on rebuild without restarting", async () => {
     const parent = await mkdtemp(path.join(tmpdir(), "opencode-web-live-"))
     const dir = path.join(parent, "web")
     const previous = process.env.OPENCODE_WEB_DIR
@@ -329,40 +311,44 @@ describe("web UI", () => {
             const beforeBuild = yield* Effect.promise(() => fetch(`${origin}/`))
             expect(beforeBuild.status).toBe(404)
 
-            // First build writes shell, boot.js, and an initial generated snippet.
+            // The first build publishes a shell, entry and lazy chunk.
             yield* Effect.promise(async () => {
-              await mkdir(path.join(dir, "snippets"), { recursive: true })
-              await writeFile(path.join(dir, "index.html"), "<html><script type=\"module\" src=\"boot.js\"></script></html>")
-              await writeFile(path.join(dir, "boot.js"), "console.log('v1')")
-              await writeFile(path.join(dir, "snippets", "old.js"), "export const v = 1")
+              await mkdir(path.join(dir, "assets"), { recursive: true })
+              await writeFile(
+                path.join(dir, "index.html"),
+                '<html><script type="module" src="/assets/index.js"></script></html>',
+              )
+              await writeFile(path.join(dir, "assets", "index.js"), "console.log('v1')")
+              await writeFile(path.join(dir, "assets", "old.js"), "export const v = 1")
             })
 
             const shell = yield* Effect.promise(() => fetch(`${origin}/`))
             expect(shell.status).toBe(200)
-            const first = yield* Effect.promise(() => fetch(`${origin}/boot.js`))
+            expect(yield* Effect.promise(() => shell.text())).toContain("/assets/index.js")
+            const first = yield* Effect.promise(() => fetch(`${origin}/assets/index.js`))
             expect(first.status).toBe(200)
             expect(yield* Effect.promise(() => first.text())).toBe("console.log('v1')")
             const etag1 = first.headers.get("etag")
             expect(etag1).toMatch(/^"[A-Za-z0-9_-]+"$/)
 
-            const oldSnippet = yield* Effect.promise(() => fetch(`${origin}/snippets/old.js`))
-            expect(oldSnippet.status).toBe(200)
-            expect(yield* Effect.promise(() => oldSnippet.text())).toBe("export const v = 1")
+            const oldChunk = yield* Effect.promise(() => fetch(`${origin}/assets/old.js`))
+            expect(oldChunk.status).toBe(200)
+            expect(yield* Effect.promise(() => oldChunk.text())).toBe("export const v = 1")
 
             const cached = yield* Effect.promise(() =>
-              fetch(`${origin}/boot.js`, { headers: { "if-none-match": etag1! } }),
+              fetch(`${origin}/assets/index.js`, { headers: { "if-none-match": etag1! } }),
             )
             expect(cached.status).toBe(304)
 
-            // Rebuild overwrites boot.js, removes old.js, and emits new.js under the same running server.
+            // Rebuild overwrites assets/index.js, removes old.js, and emits new.js under the same running server.
             yield* Effect.promise(async () => {
-              await writeFile(path.join(dir, "boot.js"), "console.log('v2')")
-              await rm(path.join(dir, "snippets", "old.js"))
-              await writeFile(path.join(dir, "snippets", "new.js"), "export const v = 2")
+              await writeFile(path.join(dir, "assets", "index.js"), "console.log('v2')")
+              await rm(path.join(dir, "assets", "old.js"))
+              await writeFile(path.join(dir, "assets", "new.js"), "export const v = 2")
             })
 
             const updated = yield* Effect.promise(() =>
-              fetch(`${origin}/boot.js`, { headers: { "if-none-match": etag1! } }),
+              fetch(`${origin}/assets/index.js`, { headers: { "if-none-match": etag1! } }),
             )
             expect(updated.status).toBe(200)
             expect(yield* Effect.promise(() => updated.text())).toBe("console.log('v2')")
@@ -370,13 +356,13 @@ describe("web UI", () => {
             expect(etag2).toMatch(/^"[A-Za-z0-9_-]+"$/)
             expect(etag2).not.toBe(etag1)
 
-            const addedSnippet = yield* Effect.promise(() => fetch(`${origin}/snippets/new.js`))
-            expect(addedSnippet.status).toBe(200)
-            expect(yield* Effect.promise(() => addedSnippet.text())).toBe("export const v = 2")
+            const addedChunk = yield* Effect.promise(() => fetch(`${origin}/assets/new.js`))
+            expect(addedChunk.status).toBe(200)
+            expect(yield* Effect.promise(() => addedChunk.text())).toBe("export const v = 2")
 
-            const removedSnippet = yield* Effect.promise(() => fetch(`${origin}/snippets/old.js`))
-            expect(removedSnippet.status).toBe(404)
-            expect(removedSnippet.headers.get("cache-control")).toBe("no-store")
+            const removedChunk = yield* Effect.promise(() => fetch(`${origin}/assets/old.js`))
+            expect(removedChunk.status).toBe(404)
+            expect(removedChunk.headers.get("cache-control")).toBe("no-store")
           }),
         ).pipe(Effect.provide(NodeFileSystem.layer)),
       )

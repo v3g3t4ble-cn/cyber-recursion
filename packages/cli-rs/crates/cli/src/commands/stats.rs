@@ -8,7 +8,7 @@ use opencode_api::generated::types::{
     ExperimentalSessionStatsInput, ExperimentalSessionStatsInputTools, LocationGetInput, ProjectID, SessionStatsInfo,
     SessionStatsTools,
 };
-use opencode_tui_ui::activity_calendar::{activity_calendar, time_zone};
+use opencode_cli::activity_calendar::{activity_calendar, time_zone};
 use opencode_util::time::{self, Date, Zone};
 use opencode_util::{bail, err, error};
 use serde_json::Value;
@@ -21,7 +21,7 @@ use crate::output::{Exit, print};
 pub fn run(context: &Context, args: &StatsArgs) -> error::Result<()> {
     // The handler catches every failure and prints its bare message with exit 1.
     let Err(error) = stats(context, args) else { return Ok(()) };
-    eprintln!("{}", opencode_tui_ui::terminal_text(&message(&error)));
+    eprintln!("{}", opencode_cli::terminal_text(&message(&error)));
     Err(Exit(1).into())
 }
 
@@ -118,9 +118,8 @@ fn columns() -> Option<usize> {
     }
     #[cfg(unix)]
     let columns = rustix::termios::tcgetwinsize(&stdout).ok().map(|size| size.ws_col);
-    // The console window's width; OpenTUI reports 80 for a zero width.
     #[cfg(not(unix))]
-    let columns = opentui::term::size().ok().map(|size| size.0);
+    let columns = crate::prompt::stdout_size().1.and_then(|size| u16::try_from(size).ok());
     columns.map(usize::from).filter(|columns| *columns > 0)
 }
 
@@ -357,7 +356,7 @@ fn render_models(stats: &SessionStatsInfo, limit: usize, width: usize) -> Vec<St
             .filter(|variant| !variant.is_empty())
             .map(|variant| format!("#{variant}"))
             .unwrap_or_default();
-        opencode_tui_ui::terminal_text(&format!("{}/{}{variant}", item.model.provider_id, item.model.id)).into_owned()
+        opencode_cli::terminal_text(&format!("{}/{}{variant}", item.model.provider_id, item.model.id)).into_owned()
     };
     let mut lines = vec![title];
     if width < 68 {
@@ -411,7 +410,7 @@ fn render_tools(stats: &SessionStatsInfo, limit: usize, width: usize) -> Vec<Str
         tool.duration_p50.map_or_else(|| "-".to_owned(), format_duration)
     };
     let name = |tool: &opencode_api::generated::types::SessionStatsToolUsage| {
-        opencode_tui_ui::terminal_text(&tool.name).into_owned()
+        opencode_cli::terminal_text(&tool.name).into_owned()
     };
     let mut lines = vec![title];
     if width < 68 {
@@ -591,7 +590,7 @@ mod tests {
     use super::*;
 
     fn fixture() -> Value {
-        serde_json::from_str(include_str!("../../../../parity/fixtures/C.3/stats.json")).unwrap()
+        serde_json::from_str(include_str!("../../tests/stats.json")).unwrap()
     }
 
     #[test]

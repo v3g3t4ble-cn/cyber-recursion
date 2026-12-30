@@ -1,6 +1,6 @@
 name: bot-nix-hashes
 
-# Keeps nix/hashes.json in step with lockfiles and terminal pins through a pull request, using only GITHUB_TOKEN.
+# Keeps nix/hashes.json in step with dependency inputs through a pull request, using only GITHUB_TOKEN.
 # - compute (compute-nix-hashes.yml) runs repository code (nix build) with a read-only token and no secrets, and passes
 #   on only the new nix/hashes.json.
 # - publish holds the write token. It runs only .github/nix-hashes/ from this commit, treats the artifact as data,
@@ -25,12 +25,8 @@ on:
       - "flake.nix"
       - "flake.lock"
       - "nix/node_modules.nix"
-      - "nix/desktop.nix"
       - "nix/scripts/**"
       - "patches/**"
-      - "packages/desktop/Cargo.lock"
-      - "packages/desktop/crates/terminal/build.rs"
-      - "packages/desktop/crates/terminal/build_support.rs"
       - ".github/nix-hashes/**"
       - ".github/workflows/bot-nix-hashes.yml"
       - ".github/workflows/compute-nix-hashes.yml"

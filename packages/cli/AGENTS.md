@@ -1,4 +1,4 @@
-# CLI and TUI development guide
+# CLI development guide
 
-- Use `@opencode/client` and the location-scoped data in `packages/tui/src/context/data.tsx`.
-- Preserve established TUI behavior unless the task intentionally changes it.
+- The default command starts the local web server. Keep the default listener and `serve` on the same server implementation.
+- Use `@opencode/client` for commands that communicate with the server.

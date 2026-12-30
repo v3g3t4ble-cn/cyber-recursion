@@ -63,6 +63,7 @@ export const allowed = [
   // Where the session is: location, projects, worktrees and version control.
   "* /api/location*",
   "* /api/project*",
+  "GET /api/experimental/project",
   "* /api/worktree*",
   "* /api/vcs*",
   // What's available.

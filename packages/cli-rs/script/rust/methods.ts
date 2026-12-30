@@ -1,10 +1,6 @@
-// Emits, per endpoint: the request builder in `opencode-api-types` (`client::<name>`, typed by
-// its output, with no transport), the `Client` method that sends it, the endpoint's row of the operations table the
-// script carrier's `client` builds requests from, and a probe that builds the request from JSON, for the table test
-// (`typed-client`).
+// Build each typed HTTP request, its transport method and the probe used in client tests.
 import type { Endpoint, Group } from "@opencode/httpapi-codegen"
 import type { SchemaRepresentation } from "effect"
-import { example, fieldType } from "./example.ts"
 import { pascal, snake, type Types } from "./types.ts"
 
 export type Field = {
@@ -25,20 +21,6 @@ export type Method = {
   readonly success: "json" | "data" | "empty" | "binary" | "sse"
   readonly output: SchemaRepresentation.Representation | undefined
   readonly successStatus: number
-}
-
-/** A row of the operations table: what a script carrier needs to build the request (`crates/plugin/src/client.rs`). */
-export type Operation = {
-  readonly method: string
-  readonly path: string
-  /**
-   * Each input field: its name, where it goes, whether it may be left out, and the type of a path, query or header
-   * field (`null` for a payload field, which the script stub types from the OpenAPI document).
-   */
-  readonly fields: ReadonlyArray<readonly [string, Field["source"], boolean, string | null]>
-  /** `object`: the payload fields make an object; `json`: the payload field is the body; `bytes`: a byte body. */
-  readonly body: "object" | "json" | "bytes" | null
-  readonly reply: Method["success"]
 }
 
 export function emitMethod(types: Types, method: Method) {
@@ -135,39 +117,6 @@ export function emitMethod(types: Types, method: Method) {
     builder: `${doc}\npub fn ${name}(${parameter}) -> Call<${typed}> {\n${body}\n}`,
     probe,
     name: operation,
-    operation: {
-      method: method.endpoint.endpoint.method,
-      path: method.endpoint.endpoint.path,
-      fields: method.fields.map(
-        (field) =>
-          [
-            field.name,
-            field.source,
-            field.optional,
-            field.source === "payload"
-              ? null
-              : field.representation === undefined
-                ? "string"
-                : fieldType(types, field.representation),
-          ] as const,
-      ),
-      body: method.binaryBody
-        ? "bytes"
-        : method.opaque
-          ? "json"
-          : method.endpoint.payloads.length > 0
-            ? "object"
-            : null,
-      reply: method.success,
-    } satisfies Operation,
-    sample: Object.fromEntries(
-      method.fields.flatMap((field) => {
-        if (field.source === "wildcard") return [[field.name, "a/b c"]]
-        if (method.binaryBody && field.source === "payload") return []
-        const value = field.representation === undefined ? "s" : example(types, field.representation)
-        return value === undefined ? [] : [[field.name, value]]
-      }),
-    ),
   }
 }
 

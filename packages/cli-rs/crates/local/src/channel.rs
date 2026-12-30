@@ -20,13 +20,11 @@ const fn resolve_default(built: Option<&str>) -> &str {
     }
 }
 
-/// The channel and the TUI storage channel.
+/// The service channel.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Channels {
     /// Picks the service registration, service config, and default port.
     pub channel: String,
-    /// Names the TUI storage directory, `<state>/<storage>/tui`.
-    pub storage: String,
 }
 
 impl Channels {
@@ -34,7 +32,7 @@ impl Channels {
         Self::from_vars(|name| std::env::var_os(name))
     }
 
-    /// `OPENCODE_CHANNEL` defaults to [`DEFAULT`]. `OPENCODE_TUI_CHANNEL` overrides it for storage only.
+    /// `OPENCODE_CHANNEL` defaults to [`DEFAULT`].
     pub fn from_vars(var: impl Fn(&str) -> Option<OsString>) -> Self {
         Self::from_vars_with_default(var, DEFAULT)
     }
@@ -43,7 +41,7 @@ impl Channels {
         let set =
             |name: &str| var(name).filter(|value| !value.is_empty()).map(|value| value.to_string_lossy().into_owned());
         let channel = set("OPENCODE_CHANNEL").unwrap_or_else(|| default.to_string());
-        Self { storage: set("OPENCODE_TUI_CHANNEL").unwrap_or_else(|| channel.clone()), channel }
+        Self { channel }
     }
 }
 
@@ -130,17 +128,10 @@ mod tests {
         assert_eq!(DEFAULT, option_env!("OPENCODE_CHANNEL").filter(|c| !c.is_empty()).unwrap_or("latest"));
         assert_eq!((resolve_default(None), resolve_default(Some(""))), ("latest", "latest"));
         assert_eq!(resolve_default(Some("dev")), "dev");
-        assert_eq!(Channels::from_vars(|_| None), Channels { channel: DEFAULT.into(), storage: DEFAULT.into() });
-        assert_eq!(channels(&[], "dev"), Channels { channel: "dev".into(), storage: "dev".into() });
+        assert_eq!(Channels::from_vars(|_| None), Channels { channel: DEFAULT.into() });
+        assert_eq!(channels(&[], "dev"), Channels { channel: "dev".into() });
         assert_eq!(channels(&[("OPENCODE_CHANNEL", "")], "dev").channel, "dev");
-        assert_eq!(
-            channels(&[("OPENCODE_CHANNEL", "beta")], "dev"),
-            Channels { channel: "beta".into(), storage: "beta".into() }
-        );
-        assert_eq!(
-            channels(&[("OPENCODE_CHANNEL", "oc-x"), ("OPENCODE_TUI_CHANNEL", "dev")], "latest"),
-            Channels { channel: "oc-x".into(), storage: "dev".into() }
-        );
+        assert_eq!(channels(&[("OPENCODE_CHANNEL", "beta")], "dev"), Channels { channel: "beta".into() });
         assert_eq!(filename("a b/ü😀"), "service-a-b----.json");
     }
 }

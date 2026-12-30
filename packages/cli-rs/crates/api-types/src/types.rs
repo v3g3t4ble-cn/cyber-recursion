@@ -8215,6 +8215,46 @@ pub struct ExperimentalMcpClientTokenOutput {
     pub data: PtyTicketConnectToken,
 }
 
+literal_enum! {
+/// `ModelApi.Format`
+ModelApiFormat {
+    Openai => "openai",
+    Responses => "responses",
+    Anthropic => "anthropic",
+    Gemini => "gemini",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModelApiInfo {
+    #[serde(rename = "baseURL")]
+    pub base_url: String,
+    pub format: ModelApiFormat,
+    pub models: Vec<String>,
+    #[serde(rename = "credentialID")]
+    pub credential_id: CredentialID,
+    #[serde(rename = "providerID")]
+    pub provider_id: IntegrationID,
+    pub name: String,
+}
+
+/// Output of `Client::experimental_credential_model_list`.
+pub type ExperimentalCredentialModelListOutput = Vec<ModelApiInfo>;
+
+/// Input of `Client::experimental_credential_model_save`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExperimentalCredentialModelSaveInput {
+    pub base_url: String,
+    pub format: ModelApiFormat,
+    pub models: Vec<String>,
+    pub credential_id: Option<CredentialID>,
+    pub name: Option<String>,
+    pub api_key: Option<String>,
+}
+
+/// Output of `Client::experimental_credential_model_save`.
+pub type ExperimentalCredentialModelSaveOutput = ModelApiInfo;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct CredentialOAuth {
     pub r#type: tag::Oauth,
@@ -8348,12 +8388,6 @@ pub struct CredentialRemoveInput {
     pub credential_id: CredentialID,
 }
 
-/// Input of `Client::project_list`.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct ProjectListInput {
-    pub archived: Option<bool>,
-}
-
 string_type!(ProjectVcs, "`Project.Vcs`");
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -8395,6 +8429,31 @@ pub struct Project {
     pub commands: Option<ProjectCommands>,
     pub time: ProjectTime,
     pub sandboxes: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalProjectOverviewOutputItem {
+    pub project: Project,
+    pub managed: bool,
+    pub tasks: i64,
+}
+
+/// Output of `Client::experimental_project_overview`.
+pub type ExperimentalProjectOverviewOutput = Vec<ExperimentalProjectOverviewOutputItem>;
+
+/// Input of `Client::experimental_project_create`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalProjectCreateInput {
+    pub name: String,
+}
+
+/// Output of `Client::experimental_project_create`.
+pub type ExperimentalProjectCreateOutput = Project;
+
+/// Input of `Client::project_list`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ProjectListInput {
+    pub archived: Option<bool>,
 }
 
 /// Output of `Client::project_list`.
@@ -14481,6 +14540,8 @@ ConfigProviderDiscoveryFormat {
     Openai => "openai",
     Openrouter => "openrouter",
     Litellm => "litellm",
+    Anthropic => "anthropic",
+    Gemini => "gemini",
 }
 }
 

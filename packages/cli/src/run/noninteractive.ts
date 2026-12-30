@@ -14,7 +14,7 @@ import {
 } from "@opencode/client/promise"
 import { SessionMessage } from "@opencode/schema/session-message"
 import { EOL } from "node:os"
-import { toolOutputText, type MiniToolPart } from "@opencode/tui/mini/tool"
+import { toolOutputText } from "../util/tool-output"
 import { UI } from "./ui"
 
 type Input = {
@@ -471,7 +471,7 @@ function renderer(input: Input) {
       tool: item.name,
       state,
     }
-    if (emit("tool_use", timestamp, { part: part satisfies MiniToolPart })) return
+    if (emit("tool_use", timestamp, { part })) return
     if (item.state.status === "completed") return input.renderTool(item)
     if (item.state.content && toolOutputText(item.name, item.state.content).trim())
       await input.renderTool({

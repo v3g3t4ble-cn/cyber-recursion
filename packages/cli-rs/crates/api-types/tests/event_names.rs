@@ -1,5 +1,5 @@
 //! Event names that client code matches as raw strings, outside the typed [`V2Event`]: ACP's catalog and selection
-//! followers, the TUI's plugins, and mini. If the protocol renames an event, such code still
+//! followers and CLI session streams. If the protocol renames an event, such code still
 //! compiles and its handler goes quiet. This test reads those sources and requires every name it finds in an
 //! event position (a match arm, a comparison, or an `on_event` list) to be a member of the generated union.
 
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use opencode_api_types::types::V2Event;
 
-const SOURCES: &[&str] = &["acp/src", "mini/src", "tui/src/plugins"];
+const SOURCES: &[&str] = &["acp/src", "cli/src/run"];
 
 /// Dotted names in the same positions that are session error types (`error.type`), not events. TS keeps them as
 /// plain strings too, so there is no generated list to check them against.

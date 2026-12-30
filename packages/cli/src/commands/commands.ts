@@ -31,11 +31,6 @@ const ServerFlags = [Standalone, Server] as const
 
 declare const OPENCODE_CLI_NAME: string | undefined
 
-const ServerParams = {
-  standalone: Standalone.flag,
-  server: Server.flag,
-}
-
 const serverURLFlag = (description: string) =>
   Flag.String("url").pipe(
     Flag.withDescription(description),
@@ -70,26 +65,29 @@ const LoginParams = {
   ),
 }
 
+const WebParams = {
+  localNoAuth: Flag.Boolean("local-no-auth").pipe(
+    Flag.withDescription("Run a temporary passwordless web preview on 127.0.0.1 only"),
+    Flag.withDefault(false),
+  ),
+  hostname: Flag.String("hostname").pipe(Flag.withDescription("Hostname to listen on"), Flag.optional),
+  port: Flag.Int("port").pipe(
+    Flag.withDescription("Port to listen on (0 selects a free port)"),
+    Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65_535 }))),
+    Flag.optional,
+  ),
+  cors: Flag.String("cors").pipe(
+    Flag.withSchema(Schema.NonEmptyString),
+    Flag.withDescription("Additional allowed CORS origin (repeat for multiple origins)"),
+    Flag.atLeast(0),
+  ),
+}
+
 const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME : "opencode", {
-  description: "OpenCode command line interface",
+  description: "Start the local web server or run a command",
   params: {
-    ...ServerParams,
-    ...PermissionParams,
-    directory: Argument.String("directory").pipe(
-      Argument.withDescription("Directory to start OpenCode in"),
-      Argument.optional,
-    ),
-    continue: Flag.Boolean("continue").pipe(
-      Flag.withAlias("c"),
-      Flag.withDescription("Continue the last session"),
-      Flag.withDefault(false),
-    ),
-    session: Flag.String("session").pipe(
-      Flag.withAlias("s"),
-      Flag.withDescription("Session ID to continue, or to create if it does not exist"),
-      Flag.optional,
-    ),
-    prompt: Flag.String("prompt").pipe(Flag.withAlias("p"), Flag.withDescription("Prompt to use"), Flag.optional),
+    ...WebParams,
+    directory: Argument.String("directory").pipe(Argument.withDescription("Directory to serve"), Argument.optional),
   },
   commands: [
     Spec.make("upgrade", {
@@ -381,42 +379,6 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         json: Flag.Boolean("json").pipe(Flag.withDescription("Output statistics as JSON"), Flag.withDefault(false)),
       },
     }),
-    Spec.make("mini", {
-      description: "Start the minimal interactive interface",
-      globalFlags: ServerFlags,
-      params: {
-        continue: Flag.Boolean("continue").pipe(
-          Flag.withAlias("c"),
-          Flag.withDescription("Continue the last session"),
-          Flag.withDefault(false),
-        ),
-        session: Flag.String("session").pipe(
-          Flag.withAlias("s"),
-          Flag.withDescription("Session ID to continue, or to create if it does not exist"),
-          Flag.optional,
-        ),
-        fork: Flag.Boolean("fork").pipe(
-          Flag.withDescription("Fork the session when continuing"),
-          Flag.withDefault(false),
-        ),
-        replay: Flag.Boolean("replay").pipe(
-          Flag.withDescription("Restore session history on resume and resize (disable with --no-replay)"),
-          Flag.optional,
-        ),
-        replayLimit: Flag.Int("replay-limit").pipe(
-          Flag.withDescription("Limit replay to the newest N messages (default: 200)"),
-          Flag.optional,
-        ),
-        model: Flag.String("model").pipe(
-          Flag.withAlias("m"),
-          Flag.withDescription("Model to use in the format provider/model"),
-          Flag.optional,
-        ),
-        agent: Flag.String("agent").pipe(Flag.withDescription("Agent to use"), Flag.optional),
-        prompt: Flag.String("prompt").pipe(Flag.withAlias("p"), Flag.withDescription("Prompt to use"), Flag.optional),
-        demo: Flag.Boolean("demo").pipe(Flag.withDefault(false), Flag.withHidden),
-      },
-    }),
     Spec.make("run", {
       description: "Run OpenCode with a message",
       globalFlags: ServerFlags,
@@ -634,16 +596,7 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
     Spec.make("serve", {
       description: "Start the v2 API and web server",
       params: {
-        hostname: Flag.String("hostname").pipe(Flag.optional),
-        port: Flag.Int("port").pipe(
-          Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65_535 }))),
-          Flag.optional,
-        ),
-        cors: Flag.String("cors").pipe(
-          Flag.withSchema(Schema.NonEmptyString),
-          Flag.withDescription("Additional allowed CORS origin (repeat for multiple origins)"),
-          Flag.atLeast(0),
-        ),
+        ...WebParams,
         service: Flag.Boolean("service").pipe(Flag.withDefault(false)),
         stdio: Flag.Boolean("stdio").pipe(Flag.withDefault(false)),
       },

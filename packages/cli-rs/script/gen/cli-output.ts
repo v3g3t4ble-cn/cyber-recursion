@@ -5,8 +5,8 @@
 import path from "node:path"
 import { mkdir, rm } from "node:fs/promises"
 import { Commands } from "../../../cli/src/commands/commands"
-import { command, sandbox } from "../../parity/cli/client"
-import { records } from "../../parity/lib/records"
+import { command, sandbox } from "../client"
+import { records } from "../records"
 
 type Node = { readonly name: string; readonly commands: Record<string, Node> }
 
@@ -46,11 +46,6 @@ const errors: string[][] = [
   ["run", "-c", "--continue"],
   ["run", "--auto=maybe"],
   ["run", "-w=a", "--worktree=b"],
-  ["mini", "--replay-limit", "abc"],
-  ["mini", "--replay-limit", "1.5"],
-  ["mini", "--no-replay=true"],
-  ["mini", "--no-replay", "true"],
-  ["mini", "--replay", "--no-replay"],
   ["uninstall", "--dry-run", "--dry-run"],
   ["pair", "--url", "ftp://example.com"],
   ["pair", "--url", "https://user:secret@example.com"],
@@ -105,7 +100,7 @@ await mkdir(path.join(out, "help"), { recursive: true })
 
 const run = async (args: string[], env: Record<string, string> = { FORCE_COLOR: "1" }) => {
   const box = await sandbox(env)
-  const proc = Bun.spawn(command("ts", args), {
+  const proc = Bun.spawn(command(args), {
     cwd: box.cwd,
     env: box.env,
     stdin: "ignore",

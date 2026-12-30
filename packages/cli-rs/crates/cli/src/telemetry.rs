@@ -85,11 +85,6 @@ pub fn install(options: Options) {
     }
 }
 
-/// The log file, once `install` has run and the directory exists.
-pub fn file() -> Option<&'static Path> {
-    LOGGER.get().and_then(|logger| logger.path.as_deref())
-}
-
 /// Sends the queued OpenTelemetry records, waiting at most 3 s. Call it before the process exits.
 pub fn flush() {
     if let Some(logger) = LOGGER.get() {

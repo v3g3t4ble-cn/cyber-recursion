@@ -9524,6 +9524,115 @@
         "x-websocket": true
       }
     },
+    "/api/experimental/credential/model": {
+      "get": {
+        "tags": ["credential"],
+        "operationId": "experimental.credential.model.list",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ModelApi.Info"
+                      }
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. List saved endpoints without their API keys.",
+        "summary": "List model API connections"
+      },
+      "post": {
+        "tags": ["credential"],
+        "operationId": "experimental.credential.model.save",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ModelApi.Info"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Supply a base URL including its API version. An empty models list enables discovery. Changing the destination requires a new key.",
+        "summary": "Save a model API connection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelApi.Save"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/credential": {
       "get": {
         "tags": ["credential"],
@@ -21984,6 +22093,9 @@
               "home_memory": {
                 "type": "boolean"
               },
+              "agent_memory": {
+                "type": "boolean"
+              },
               "project_overlay": {
                 "type": "boolean"
               },
@@ -22569,8 +22681,8 @@
       },
       "Config.Provider.DiscoveryFormat": {
         "type": "string",
-        "enum": ["openai", "openrouter", "litellm"],
-        "description": "How to read the gateway's model list: `openai` reads model IDs, `openrouter` also limits, modalities, tool and reasoning support and prices, `litellm` reads LiteLLM's `/v1/model/info`."
+        "enum": ["openai", "openrouter", "litellm", "anthropic", "gemini"],
+        "description": "How to read the model list. `openai` and `anthropic` read model IDs using their respective authentication and pagination rules. `gemini` lists models supporting generateContent. `openrouter` also reads limits, modalities, tool and reasoning support and prices. `litellm` reads LiteLLM's `/v1/model/info`."
       },
       "Config.Provider.Settings": {
         "type": "object",
@@ -27295,6 +27407,70 @@
             "additionalProperties": {}
           }
         ]
+      },
+      "ModelApi.Format": {
+        "type": "string",
+        "enum": ["openai", "responses", "anthropic", "gemini"]
+      },
+      "ModelApi.Info": {
+        "type": "object",
+        "properties": {
+          "baseURL": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "$ref": "#/components/schemas/ModelApi.Format"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "credentialID": {
+            "$ref": "#/components/schemas/Credential.ID"
+          },
+          "providerID": {
+            "$ref": "#/components/schemas/Integration.ID"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["baseURL", "format", "models", "credentialID", "providerID", "name"],
+        "additionalProperties": false
+      },
+      "ModelApi.Save": {
+        "type": "object",
+        "properties": {
+          "baseURL": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "$ref": "#/components/schemas/ModelApi.Format"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "credentialID": {
+            "$ref": "#/components/schemas/Credential.ID"
+          },
+          "name": {
+            "type": "string"
+          },
+          "apiKey": {
+            "type": "string"
+          }
+        },
+        "required": ["baseURL", "format", "models"],
+        "additionalProperties": false
       },
       "ModelNotFoundErrorEncoded": {
         "type": "object",

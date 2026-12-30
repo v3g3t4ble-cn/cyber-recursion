@@ -68,32 +68,26 @@ files to be consumed from other origins.
 
 ## Release Binaries
 
-The `release` workflow (`.github/workflows/release.yml`) uploads release files.
-Its `publish-cli` and `publish-desktop` jobs run in the `release` environment,
-check out only `.github/release/`, and never execute repository code:
-`publish-cli.sh` and `publish-desktop.sh` upload verified, signed build artifacts
-to the production bucket for every release channel:
+The `publish-cli` job in [the release workflow](../../.github/workflows/release.yml)
+runs in the `release` environment. It checks out only `.github/release/` and
+uses `publish-cli.sh` to upload verified CLI archives to the production bucket.
 
 ```text
 R2 key: bin/0.0.0-dev-123/opencode-linux-x64.tar.gz
 URL:    https://opencode.ai/files/bin/0.0.0-dev-123/opencode-linux-x64.tar.gz
 
-R2 key: bin/2.0.0/opencode-desktop-mac-arm64.dmg
-URL:    https://opencode.ai/files/bin/2.0.0/opencode-desktop-mac-arm64.dmg
+R2 key: bin/2.0.0/opencode-darwin-arm64.zip
+URL:    https://opencode.ai/files/bin/2.0.0/opencode-darwin-arm64.zip
 ```
 
 CLI and Node CLI archives contain the standalone executable at their root.
-Linux uses `.tar.gz`; macOS and Windows use `.zip`. Desktop uploads keep their
-electron-builder filenames and include `.app.tar.gz` bundles.
+Linux uses `.tar.gz`. macOS and Windows use `.zip`.
 
-The jobs derive S3 credentials from the `CLOUDFLARE_API_TOKEN` secret and set
-the content type, download filename, and immutable cache headers.
-
-They register `cli`, `cli-node` (dev builds), and `desktop` (beta and versioned
-releases) with distribution `opencode`, each only after all of its files have
-uploaded. Every `metadata.files` entry contains the direct CDN `url`, SHA-256
-checksum, and byte size. Desktop `metadata.manifests` use those CDN URLs with
-SHA-512 checksums computed from the final signed files.
+The job derives S3 credentials from `CLOUDFLARE_API_TOKEN` and sets the content
+type, download filename, and immutable cache headers. After uploading all
+files for each distribution, it registers `cli` and, for dev builds, `cli-node`
+under the `opencode` distribution. Every `metadata.files` entry contains the
+direct CDN `url`, SHA-256 checksum, and byte size.
 
 ## Caching
 

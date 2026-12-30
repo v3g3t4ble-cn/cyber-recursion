@@ -89,7 +89,7 @@ pub fn parse(args: &[String], program: &str) -> Outcome {
     let names: Vec<&str> = path.iter().skip(1).map(|spec| spec.name).collect();
     let cli = Cli::new(&names, &mut values, GlobalArgs::from_values(&mut global_values));
     let server = match names.is_empty() {
-        true => ServerFlags { standalone: cli.root.standalone, server: cli.root.server.clone() },
+        true => ServerFlags::default(),
         false => ServerFlags {
             standalone: global_values.has("standalone") && global_values.flag("standalone"),
             server: global_values.has("server").then(|| global_values.string("server")).flatten(),

@@ -6,12 +6,12 @@ import type { Session } from "@opencode/schema/session"
 import { Patch } from "@opencode/util/patch"
 import { applyPatch, parsePatch, reversePatch, structuredPatch, type StructuredPatch } from "diff"
 import { Effect, Option, Schema } from "effect"
+import { canonicalName } from "../util/tool-output"
 import { ACPChild } from "./child"
 import { ACPClient } from "./client"
 import type { ACPConnection } from "./connection"
 import {
   absolutePath,
-  canonicalName,
   filePath,
   patchHunks,
   pendingToolCall,

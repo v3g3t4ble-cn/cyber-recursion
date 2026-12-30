@@ -1,19 +1,16 @@
 [1mDESCRIPTION[0m
-  OpenCode command line interface
+  Start the local web server or run a command
 
 [1mUSAGE[0m
   [36mopencode <subcommand> [flags] [<directory>][0m
 
 [1mARGUMENTS[0m
-  [32mdirectory[0m [2mstring[0m    Directory to start OpenCode in[2m (optional)[0m
+  [32mdirectory[0m [2mstring[0m    Directory to serve[2m (optional)[0m
 
 [1mFLAGS[0m
-  [32m--standalone[0m            Run with a private server instead of the background service
-  [32m--server[0m [2mstring[0m         Connect to a server URL instead of the background service
-  [32m--auto[0m                  Auto-approve permissions that are not explicitly denied
-  [32m--continue[0m, [32m-c[0m          Continue the last session
-  [32m--session[0m, [32m-s[0m [2mstring[0m    Session ID to continue, or to create if it does not exist
-  [32m--prompt[0m, [32m-p[0m [2mstring[0m     Prompt to use
+  [32m--hostname[0m [2mstring[0m    Hostname to listen on
+  [32m--port[0m [2minteger[0m       Port to listen on (0 selects a free port)
+  [32m--cors[0m [2mstring[0m        Additional allowed CORS origin (repeat for multiple origins)
 
 [1mGLOBAL FLAGS[0m
   [32m--help[0m, [32m-h[0m                                                          Show help information
@@ -34,7 +31,6 @@
   [36mplugin[0m             Manage plugins
   [36mmodels[0m             List all available models
   [36mstats[0m              Show shareable usage statistics
-  [36mmini[0m               Start the minimal interactive interface
   [36mrun[0m                Run OpenCode with a message
   [36msession[0m            Manage sessions
   [36mservice[0m            Manage the background server

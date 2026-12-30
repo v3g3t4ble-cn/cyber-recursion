@@ -372,6 +372,8 @@ export type McpAppCallResult = {
 
 export type PtyTicketConnectToken = { ticket: string; expires_in: number }
 
+export type ModelApiFormat = "openai" | "responses" | "anthropic" | "gemini"
+
 export type CredentialKey = { type: "key"; key: string; metadata?: { [x: string]: JsonValue } }
 
 export type ProjectVcs = string
@@ -531,7 +533,7 @@ export type ConfigCompactionPercent = string
 
 export type ConfigWorktree = { directory: string }
 
-export type ConfigProviderDiscoveryFormat = "openai" | "openrouter" | "litellm"
+export type ConfigProviderDiscoveryFormat = "openai" | "openrouter" | "litellm" | "anthropic" | "gemini"
 
 export type ConfigModelReasoning =
   | { supported: false }
@@ -1099,6 +1101,15 @@ export type McpServer = {
 export type McpResourceCatalog = { resources: Array<McpResource>; templates: Array<McpResourceTemplate> }
 
 export type McpResourceContent = { server: string; uri: string; contents: Array<McpResourceContentPart> }
+
+export type ModelApiInfo = {
+  baseURL: string
+  format: ModelApiFormat
+  models: Array<string>
+  credentialID: CredentialID
+  providerID: IntegrationID
+  name: string
+}
 
 export type Project = {
   id: ProjectID
@@ -5051,6 +5062,19 @@ export type ExperimentalMcpClientTokenInput = {
 
 export type ExperimentalMcpClientTokenOutput = { location: LocationPublicRef; data: PtyTicketConnectToken }
 
+export type ExperimentalCredentialModelListOutput = { data: Array<ModelApiInfo> }["data"]
+
+export type ExperimentalCredentialModelSaveInput = {
+  readonly baseURL: string
+  readonly format: "openai" | "responses" | "anthropic" | "gemini"
+  readonly models: ReadonlyArray<string>
+  readonly credentialID?: string | undefined
+  readonly name?: string | undefined
+  readonly apiKey?: string | undefined
+}
+
+export type ExperimentalCredentialModelSaveOutput = { data: ModelApiInfo }["data"]
+
 export type CredentialListOutput = { data: Array<CredentialEntry> }["data"]
 
 export type CredentialCreateInput = {
@@ -5084,6 +5108,12 @@ export type CredentialActivateOutput = void
 export type CredentialRemoveInput = { readonly credentialID: string }
 
 export type CredentialRemoveOutput = void
+
+export type ExperimentalProjectOverviewOutput = Array<{ project: Project; managed: boolean; tasks: number }>
+
+export type ExperimentalProjectCreateInput = { readonly name: string }
+
+export type ExperimentalProjectCreateOutput = Project
 
 export type ProjectListInput = { readonly archived?: boolean | undefined }
 

@@ -29,34 +29,17 @@ bun install
 bun dev [directory]
 ```
 
-`bun dev` runs the V2 CLI and TUI. Pass a directory to open another project, or `.` to open this repository.
+`bun dev` builds the React client and starts a local Web server. Open the printed URL and enter the service password. Pass a directory to work in a different project.
 
-To test a development TUI against your installed OpenCode V2 background service and live sessions:
-
-```bash
-bun run dev:live [directory]
-```
-
-Other interfaces have root scripts (run the backend alongside the client in separate terminals when developing against a local server):
+For live Web development, run these commands in separate terminals from the repository root.
 
 ```bash
-bun dev serve --port 4096
-bun run dev:desktop
-bun run dev:site
+bun run packages/cli/src/index.ts serve --port 4096
+bun run web:dev
 ```
 
-For **OpenCode (Rune)** in `packages/desktop`, always run Cargo and `scripts/*` commands with `packages/desktop` as the working directory — never pass `--manifest-path packages/desktop/Cargo.toml` from the monorepo root:
-
-```bash
-# Fast native desktop iteration (macOS / Linux)
-cd packages/desktop && scripts/dev-fast.sh
-# Fast native desktop iteration (Windows PowerShell)
-cd packages/desktop && pwsh scripts/dev-fast.ps1
-# WebGPU browser app (wasm32)
-cd packages/desktop && pwsh scripts/web.ps1
-```
-
-When compiling `packages/cli` (`cd packages/cli && bun run build` or `bun run build:node`), the build embeds the Rune Web bundle from `packages/desktop/target/web` (`index.html`, `boot.js`, `app.js`, `app_bg.wasm`). Build it first with `cd packages/desktop && pwsh scripts/web.ps1 -NoServe` (or point `OPENCODE_WEB_DIR` at a prebuilt bundle), or pass `--skip-web-ui` (`bun run script/build.ts --single --skip-web-ui`) for a headless CLI binary without embedded web UI assets.
+Vite proxies `/api/` and `/auth/` to the backend. Set `OPENCODE_WEB_SERVER` to change the proxy target.
+Before compiling `packages/cli`, run `bun run web:build` to produce `packages/web/dist` or point `OPENCODE_WEB_DIR` at a prebuilt bundle. Pass `--skip-web-ui` for a headless build.
 
 ### Packages
 
@@ -66,8 +49,7 @@ When compiling `packages/cli` (`cd packages/cli && bun run build` or `bun run bu
 - `packages/server`: HTTP server and runtime composition
 - `packages/client`: generated TypeScript clients
 - `packages/cli`: command-line entrypoint and service lifecycle
-- `packages/tui`: terminal interface
-- `packages/desktop`: OpenCode (Rune) native desktop and WebGPU browser workspace (Rust)
+- `packages/web` contains the React and Ant Design X workspace.
 - `packages/plugin`: plugin API
 
 ### Verification
@@ -80,7 +62,7 @@ bun run test
 bun typecheck
 ```
 
-Follow package-specific instructions in nearby `AGENTS.md` files. Note that `packages/desktop` (OpenCode Rune) has no automated tests by policy; verify changes there by running the app and `cd packages/desktop && scripts/guardrails.sh` (or `pwsh scripts/guardrails.ps1` on Windows) — see [`packages/desktop/AGENTS.md`](./packages/desktop/AGENTS.md). After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`; never edit generated client files directly.
+Follow package-specific instructions in nearby `AGENTS.md` files. After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`; never edit generated client files directly.
 
 Follow the repository [style guide](./AGENTS.md).
 
@@ -113,8 +95,8 @@ Use `type(scope): summary`. Supported types are `feat`, `fix`, `docs`, `chore`, 
 Examples:
 
 - `docs: update contributing guide`
-- `fix(tui): restore scroll position`
-- `feat(desktop): add workspace search`
+- `fix(web): restore scroll position`
+- `feat(web): add workspace search`
 
 ## Issues
 

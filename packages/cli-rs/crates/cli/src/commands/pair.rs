@@ -4,10 +4,10 @@ use std::net::Ipv4Addr;
 use std::time::Duration;
 
 use opencode_api::client::Client;
+use opencode_cli::qr;
 use opencode_local::service_config::Info;
 use opencode_service::delegate;
 use opencode_service::ts_command::TsCommand;
-use opencode_tui_ui::qr;
 use opencode_util::{bail, err, error};
 
 use super::Context;

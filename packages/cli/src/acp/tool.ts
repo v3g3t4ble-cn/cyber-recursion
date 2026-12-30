@@ -1,7 +1,7 @@
 import { isAbsolute, resolve } from "node:path"
 import type { ToolCall, ToolCallContent, ToolCallLocation, ToolCallUpdate, ToolKind } from "@agentclientprotocol/sdk"
 import type { Tool } from "@opencode/schema/tool"
-import { readDisplayText } from "@opencode/tui/mini/tool"
+import { canonicalName, readDisplayText } from "../util/tool-output"
 import { Patch } from "@opencode/util/patch"
 import { Result } from "effect"
 
@@ -176,17 +176,6 @@ function locationFrom(cwd: string, ...values: unknown[]): ToolCallLocation[] {
     new Set(values.flatMap((value) => (typeof value === "string" && value ? [absolutePath(value, cwd)] : []))),
     (path) => ({ path }),
   )
-}
-
-const V1Aliases = new Map([
-  ["bash", "shell"],
-  ["task", "subagent"],
-  ["apply_patch", "patch"],
-])
-
-export function canonicalName(toolName: string) {
-  const name = toolName.toLocaleLowerCase()
-  return V1Aliases.get(name) ?? name
 }
 
 // Sessions migrated from V1 keep their original `filePath` tool inputs.

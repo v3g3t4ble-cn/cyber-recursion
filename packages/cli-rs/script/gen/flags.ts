@@ -1,5 +1,5 @@
 // Writes crates/local/src/generated/flags.rs: the feature flags of packages/schema/src/config/flag.ts, which the
-// clients resolve from their own settings (packages/tui/src/config/flag.ts, crates/local/src/flag.rs).
+// clients resolve from their own settings (crates/local/src/flag.rs).
 import { ConfigFlag } from "../../../schema/src/config/flag"
 
 const list = (name: string, doc: string, values: Iterable<string>) => [
@@ -18,7 +18,11 @@ const lines = [
     "Flags only their own name turns on: `all`, `all_flags` and the build default leave them off.",
     ConfigFlag.optInOnly,
   ),
-  ...list("LOCAL_ONLY", "Flags that stay off outside local and dev builds, whatever turns them on.", ConfigFlag.localOnly),
+  ...list(
+    "LOCAL_ONLY",
+    "Flags that stay off outside local and dev builds, whatever turns them on.",
+    ConfigFlag.localOnly,
+  ),
 ]
 
 const file = new URL("../../crates/local/src/generated/flags.rs", import.meta.url).pathname

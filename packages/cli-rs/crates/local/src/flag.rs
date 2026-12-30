@@ -1,4 +1,4 @@
-//! `flagEnabled` (`packages/tui/src/config/flag.ts`): whether a feature flag is on in this client, from its own
+//! Whether a feature flag is on in this client, from its own
 //! settings. The server resolves the same key from its own config, so the two can differ.
 
 use indexmap::IndexMap;

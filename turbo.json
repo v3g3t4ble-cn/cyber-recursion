@@ -35,9 +35,6 @@
     "@opencode/simulation#typecheck:tsc": {
       "dependsOn": ["transit", "@opencode/core#typecheck:tsc"]
     },
-    "@opencode/tui#typecheck:tsc": {
-      "dependsOn": ["transit", "@opencode/core#typecheck:tsc"]
-    },
     "build": {
       "dependsOn": ["transit"],
       "outputs": ["dist/**"]

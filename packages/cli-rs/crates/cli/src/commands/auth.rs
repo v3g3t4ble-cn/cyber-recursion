@@ -20,8 +20,8 @@ use opencode_api::generated::{
     IntegrationOauthStatusInput, LocationQueryInput, SessionMessageShellExit,
 };
 use opencode_api::js::{UrlError, number_to_string, parse_number, parse_url};
+use opencode_cli::form;
 use opencode_local::paths::Paths;
-use opencode_tui_ui::form;
 use opencode_util::{bail, err, error};
 use serde_json::{Value, json};
 
@@ -51,7 +51,7 @@ fn caught(result: error::Result<()>) -> error::Result<()> {
     if error.is::<Exit>() {
         return Err(error);
     }
-    eprintln!("{}", opencode_tui_ui::terminal_text(&error_message(&error)));
+    eprintln!("{}", opencode_cli::terminal_text(&error_message(&error)));
     Err(Exit(1).into())
 }
 
@@ -163,7 +163,7 @@ fn list(context: &Context, args: &AuthListArgs) -> error::Result<()> {
         .iter()
         .map(|(integration, source, kind)| format!("{}{}{kind}", pad_end(integration, width), pad_end(source, 28)))
         .collect();
-    print(&opencode_tui_ui::terminal_text(&(lines.join("\n") + "\n")))
+    print(&opencode_cli::terminal_text(&(lines.join("\n") + "\n")))
 }
 
 fn export(context: &Context, args: &AuthExportArgs) -> error::Result<()> {
@@ -898,7 +898,7 @@ pub(super) fn oauth_login(
     prompt::log::info(&attempt.url);
     if prompt::is_interactive() {
         // Best effort: without a browser opener, the URL is printed above.
-        let _ = opencode_tui::features::links::open_url(&attempt.url);
+        let _ = opencode_cli::open::open_url(&attempt.url);
     }
     let connected = format!("Connected to {}", integration.name);
     if attempt.mode == IntegrationAttemptMode::Code {
@@ -1237,7 +1237,7 @@ fn answer_field(field: &FormField) -> error::Result<Option<FormValue>> {
     match field {
         FormField::External(external) => {
             prompt::log::info(&external.url);
-            let _ = opencode_tui::features::links::open_url(&external.url);
+            let _ = opencode_cli::open::open_url(&external.url);
             let question =
                 if message.is_empty() { "Continue after completing this step?".to_owned() } else { message.clone() };
             if !prompt::confirm(question).initial_value(true).prompt()? {
@@ -1474,7 +1474,7 @@ impl std::fmt::Display for IntegrationChoice {
 /// label, ID, or category. Enter on an empty match asks again.
 pub(super) fn select_integration(choices: Vec<IntegrationChoice>, kind: &str) -> error::Result<String> {
     // `render_picker` draws the labels and hints itself, so they lose their control characters here.
-    let clean = |text: &str| opencode_tui_ui::terminal_text(text).into_owned();
+    let clean = |text: &str| opencode_cli::terminal_text(text).into_owned();
     let options = choices
         .into_iter()
         .map(|choice| IntegrationChoice {

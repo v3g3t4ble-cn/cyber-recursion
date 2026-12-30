@@ -69,7 +69,11 @@ export const Plugin = define({
       const configuredDefault = Config.latest(loaded.documents, "default_agent")
       if (configuredDefault !== undefined) editor.default(Agent.ID.make(configuredDefault))
       for (const current of editor.list()) {
-        editor.update(current.id, (agent) => agent.permissions.push(...permissions))
+        editor.update(current.id, (agent) => {
+          // Hiding an explicitly configured read-only default would fall back to the writable agent.
+          if (current.id === "plan" && configuredDefault === current.id) agent.hidden = false
+          agent.permissions.push(...permissions)
+        })
       }
 
       const disabled = new Map<Agent.ID, boolean>()

@@ -1,0 +1,162 @@
+.project-heading {
+  flex-wrap: wrap;
+}
+.project-actions,
+.project-tools,
+.project-meta,
+.project-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.project-actions .ant-btn {
+  height: 36px;
+  border-radius: 8px;
+}
+.project-tools {
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+.project-tools h2 span {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  color: var(--soft);
+  background: var(--border);
+  font-size: 12px;
+  font-weight: 500;
+}
+.project-tools .ant-input-affix-wrapper {
+  max-width: min(280px, 60%);
+  min-width: 0;
+}
+.project-tools .ant-input-prefix {
+  color: var(--muted);
+  margin-right: 7px;
+}
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+.project-card {
+  position: relative;
+  transition:
+    border-color 0.17s,
+    box-shadow 0.17s;
+}
+.project-card[data-current="true"] {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+}
+.project-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 3px 12px var(--shadow);
+}
+.project-card > .icon {
+  position: absolute;
+  right: 13px;
+  top: 17px;
+  color: var(--muted);
+}
+.project-card > .icon svg {
+  width: 15px;
+  height: 15px;
+}
+.project-card > .icon:hover {
+  color: var(--accent);
+  background: var(--focus);
+}
+.project-open {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  text-align: left;
+  padding: 17px 19px 14px;
+  border-radius: inherit;
+}
+.project-meta,
+.project-foot {
+  font-size: 12px;
+  color: var(--soft);
+}
+.project-meta {
+  padding-right: 29px;
+  margin-bottom: 7px;
+}
+.project-meta .project-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.project-meta b {
+  padding: 2px 7px;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--focus);
+  border-radius: 6px;
+}
+.project-open strong {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.project-open:hover strong,
+.project-open:hover .project-foot svg:last-child {
+  color: var(--accent);
+}
+.project-path {
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--soft);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.project-foot {
+  margin-top: auto;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.project-foot span:first-child {
+  margin-right: 8px;
+}
+#project-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 20px auto;
+  color: var(--ink);
+}
+#project-form label {
+  font-weight: 500;
+}
+#project-form p {
+  color: var(--soft);
+  font-size: 13px;
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .project-heading {
+    gap: 15px;
+  }
+  .project-actions {
+    width: 100%;
+  }
+  .project-actions .ant-btn,
+  .project-actions .new-task {
+    flex: 1;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .project-grid {
+    gap: 12px;
+  }
+}

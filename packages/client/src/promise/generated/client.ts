@@ -186,6 +186,9 @@ import type {
   ExperimentalMcpAppCallOutput,
   ExperimentalMcpClientTokenInput,
   ExperimentalMcpClientTokenOutput,
+  ExperimentalCredentialModelListOutput,
+  ExperimentalCredentialModelSaveInput,
+  ExperimentalCredentialModelSaveOutput,
   CredentialListOutput,
   CredentialCreateInput,
   CredentialCreateOutput,
@@ -195,6 +198,9 @@ import type {
   CredentialActivateOutput,
   CredentialRemoveInput,
   CredentialRemoveOutput,
+  ExperimentalProjectOverviewOutput,
+  ExperimentalProjectCreateInput,
+  ExperimentalProjectCreateOutput,
   ProjectListInput,
   ProjectListOutput,
   ProjectUpdateInput,
@@ -1161,6 +1167,65 @@ export function make(options: ClientOptions) {
               requestOptions,
             ),
         },
+      },
+      credential: {
+        model: {
+          list: (requestOptions?: RequestOptions) =>
+            request<{ readonly data: ExperimentalCredentialModelListOutput }>(
+              {
+                method: "GET",
+                path: `/api/experimental/credential/model`,
+                successStatus: 200,
+                declaredStatuses: [400, 401],
+                empty: false,
+              },
+              requestOptions,
+            ).then((value) => value.data),
+          save: (input: ExperimentalCredentialModelSaveInput, requestOptions?: RequestOptions) =>
+            request<{ readonly data: ExperimentalCredentialModelSaveOutput }>(
+              {
+                method: "POST",
+                path: `/api/experimental/credential/model`,
+                body: {
+                  baseURL: input["baseURL"],
+                  format: input["format"],
+                  models: input["models"],
+                  credentialID: input["credentialID"],
+                  name: input["name"],
+                  apiKey: input["apiKey"],
+                },
+                successStatus: 200,
+                declaredStatuses: [400, 401],
+                empty: false,
+              },
+              requestOptions,
+            ).then((value) => value.data),
+        },
+      },
+      project: {
+        overview: (requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectOverviewOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/project`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        create: (input: ExperimentalProjectCreateInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectCreateOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/project`,
+              body: { name: input["name"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
       },
       file: {
         write: (input: ExperimentalFileWriteInput, requestOptions?: RequestOptions) =>

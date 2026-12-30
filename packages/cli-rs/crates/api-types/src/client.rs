@@ -1256,6 +1256,32 @@ pub fn experimental_mcp_client_token(
     call
 }
 
+/// `GET /api/experimental/credential/model` (`model.list`)
+pub fn experimental_credential_model_list() -> Call<ExperimentalCredentialModelListOutput> {
+    Call::new("GET", "/api/experimental/credential/model".to_owned(), Reply::Data, 200, &[400, 401])
+}
+
+/// `POST /api/experimental/credential/model` (`model.save`)
+pub fn experimental_credential_model_save(
+    input: &ExperimentalCredentialModelSaveInput,
+) -> Call<ExperimentalCredentialModelSaveOutput> {
+    let mut call = Call::new("POST", "/api/experimental/credential/model".to_owned(), Reply::Data, 200, &[400, 401]);
+    call.object();
+    call.field("baseURL", &input.base_url);
+    call.field("format", &input.format);
+    call.field("models", &input.models);
+    if let Some(value) = &input.credential_id {
+        call.field("credentialID", value);
+    }
+    if let Some(value) = &input.name {
+        call.field("name", value);
+    }
+    if let Some(value) = &input.api_key {
+        call.field("apiKey", value);
+    }
+    call
+}
+
 /// `GET /api/credential` (`list`)
 pub fn credential_list() -> Call<CredentialListOutput> {
     Call::new("GET", "/api/credential".to_owned(), Reply::Data, 200, &[400, 401])
@@ -1299,6 +1325,19 @@ pub fn credential_activate(input: &CredentialActivateInput) -> Call<()> {
 pub fn credential_remove(input: &CredentialRemoveInput) -> Call<()> {
     let mut call = Call::new("DELETE", String::new(), Reply::Empty, 204, &[400, 401]);
     call.path = format!("/api/credential/{}", call.param(&input.credential_id));
+    call
+}
+
+/// `GET /api/experimental/project` (`overview`)
+pub fn experimental_project_overview() -> Call<ExperimentalProjectOverviewOutput> {
+    Call::new("GET", "/api/experimental/project".to_owned(), Reply::Json, 200, &[400, 401])
+}
+
+/// `POST /api/experimental/project` (`create`)
+pub fn experimental_project_create(input: &ExperimentalProjectCreateInput) -> Call<ExperimentalProjectCreateOutput> {
+    let mut call = Call::new("POST", "/api/experimental/project".to_owned(), Reply::Json, 200, &[400, 401, 503]);
+    call.object();
+    call.field("name", &input.name);
     call
 }
 
@@ -3257,6 +3296,18 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             })
             .cast())
         })()),
+        "experimental.credential.model.list" => Some((|| Ok(experimental_credential_model_list().cast()))()),
+        "experimental.credential.model.save" => Some((|| {
+            Ok(experimental_credential_model_save(&ExperimentalCredentialModelSaveInput {
+                base_url: field(input, "baseURL")?,
+                format: field(input, "format")?,
+                models: field(input, "models")?,
+                credential_id: field(input, "credentialID")?,
+                name: field(input, "name")?,
+                api_key: field(input, "apiKey")?,
+            })
+            .cast())
+        })()),
         "credential.list" => Some((|| Ok(credential_list().cast()))()),
         "credential.create" => Some((|| {
             Ok(credential_create(&CredentialCreateInput {
@@ -3280,6 +3331,10 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
         })()),
         "credential.remove" => Some((|| {
             Ok(credential_remove(&CredentialRemoveInput { credential_id: field(input, "credentialID")? }).cast())
+        })()),
+        "experimental.project.overview" => Some((|| Ok(experimental_project_overview().cast()))()),
+        "experimental.project.create" => Some((|| {
+            Ok(experimental_project_create(&ExperimentalProjectCreateInput { name: field(input, "name")? }).cast())
         })()),
         "project.list" => {
             Some((|| Ok(project_list(&ProjectListInput { archived: field(input, "archived")? }).cast()))())

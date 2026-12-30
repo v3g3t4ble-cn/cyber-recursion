@@ -1,0 +1,30 @@
+{
+  "name": "@opencode/web",
+  "private": true,
+  "version": "2.7.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "bun check --no-script",
+    "typecheck:tsc": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ant-design/x": "^2.10.0",
+    "@ant-design/x-markdown": "^2.10.0",
+    "@opencode/client": "workspace:*",
+    "@opencode/schema": "workspace:*",
+    "@tanstack/react-query": "^5.90.0",
+    "antd": "^6.0.0",
+    "lucide-react": "^0.562.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.17",
+    "@types/react-dom": "^19.2.0",
+    "@typescript/native": "catalog:",
+    "@vitejs/plugin-react": "4.7.0",
+    "vite": "catalog:"
+  }
+}

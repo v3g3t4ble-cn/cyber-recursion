@@ -41,12 +41,6 @@ pub async fn connect(context: &Context) -> error::Result<Connected> {
     connect_in(context, &Paths::from_env()?, &Env::from_env(), false, false, Arc::new(Reqwest::default())).await
 }
 
-/// Follows a managed service across port and password changes. Mini also requests replacement of a mismatched
-/// service.
-pub async fn connect_following(context: &Context) -> error::Result<Connected> {
-    connect_in(context, &Paths::from_env()?, &Env::from_env(), false, true, Arc::new(Reqwest::default())).await
-}
-
 /// `ServerConnection.resolve({ autostart: false })` (`run`): a running service, else a standalone server, so a
 /// one-off command never leaves a new service running.
 pub async fn connect_without_autostart(context: &Context) -> error::Result<Connected> {
@@ -200,7 +194,7 @@ process.exit(0)
         }
     }
 
-    /// `mini` follows a background service that restarts on another port, as `service.reconnect` does.
+    /// A client can follow a background service that restarts on another port, as `service.reconnect` does.
     #[tokio::test]
     async fn a_following_client_finds_a_restarted_service() {
         let dir = opencode_util::temp::tempdir().unwrap();
@@ -218,8 +212,7 @@ process.exit(0)
         };
         register(4096);
         let env = Env { ts_bin: Some("/nonexistent/opencode-ts".to_owned()), ..Env::default() };
-        let context =
-            Context { server: ServerFlags { standalone: false, server: None }, args: Vec::new(), resume_token: None };
+        let context = Context { server: ServerFlags { standalone: false, server: None } };
         let transport = Arc::new(Restarting::default());
         let server = connect_in(&context, &paths, &env, false, true, transport.clone()).await.unwrap();
         register(5000);
@@ -343,8 +336,7 @@ process.exit(0)
         })
         .unwrap();
         let env = Env { ts_bin: Some(program.to_string_lossy().into_owned()), ..Env::default() };
-        let context =
-            Context { server: ServerFlags { standalone: true, server: None }, args: Vec::new(), resume_token: None };
+        let context = Context { server: ServerFlags { standalone: true, server: None } };
         // The commands bind the result as these lines do; `let (_, client)` stopped the server here.
         let server = connect_in(&context, &paths, &env, false, false, Arc::new(Reqwest::default())).await.unwrap();
         let info = server.client.server_info().await;

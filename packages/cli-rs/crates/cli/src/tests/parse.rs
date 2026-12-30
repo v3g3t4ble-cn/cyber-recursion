@@ -35,27 +35,15 @@ macro_rules! command {
 
 #[test]
 fn negation_sets_a_boolean_to_false() {
-    assert_eq!(command!(&["mini", "--no-replay"], Command::Mini(args) => args.replay()), Some(false));
-    assert_eq!(command!(&["mini", "--replay"], Command::Mini(args) => args.replay()), Some(true));
-    assert_eq!(command!(&["mini"], Command::Mini(args) => args.replay()), None);
     assert!(!command!(&["run", "--no-thinking", "hi"], Command::Run(args) => args.thinking));
     assert!(!parse(&["--no-print-logs"]).unwrap().cli.global.print_logs);
 }
 
-// `--no-plugins` (D01-no-plugins) is a flag of its own, not the negation of a `--plugins`, and has none of its own.
 #[test]
-fn no_plugins_is_a_root_flag_of_its_own() {
-    assert!(parse(&["--no-plugins"]).unwrap().cli.root.no_plugins);
-    assert!(parse(&["--no-plugins", "project"]).unwrap().cli.root.no_plugins);
-    assert!(!parse(&["project"]).unwrap().cli.root.no_plugins);
-    assert!(error(&["--no-no-plugins"]).contains("--no-no-plugins"));
-    assert!(error(&["mini", "--no-plugins"]).contains("--no-plugins"));
-}
-
-#[test]
-fn prompt_has_a_short_flag() {
-    assert_eq!(parse(&["-p", "hi"]).unwrap().cli.root.prompt.as_deref(), Some("hi"));
-    assert_eq!(command!(&["mini", "-p", "hi"], Command::Mini(args) => args.prompt), Some("hi".to_string()));
+fn web_server_flags_work_at_the_root() {
+    assert!(parse(&["--port", "0", "project", "--hostname", "127.0.0.1"]).unwrap().cli.command.is_none());
+    assert!(error(&["--port", "65536"]).contains("65535"));
+    assert!(error(&["--no-plugins"]).contains("--no-plugins"));
 }
 
 #[test]
@@ -65,7 +53,6 @@ fn boolean_takes_a_literal() {
     assert_eq!(run(&["run", "--auto", "yes"]), (true, vec![]));
     assert_eq!(run(&["run", "--auto=0"]), (false, vec![]));
     assert_eq!(run(&["run", "--auto", "hello"]), (true, vec!["hello".to_string()]));
-    assert_eq!(command!(&["mini", "--replay=off"], Command::Mini(args) => args.replay()), Some(false));
 }
 
 #[test]
@@ -112,15 +99,13 @@ fn words_after_double_dash_are_arguments() {
         other => panic!("{other:?}"),
     });
     assert_eq!((add.name.as_str(), add.command), ("fs", vec!["npx".into(), "-y".into(), "pkg".into()]));
-    assert_eq!(parse(&["--", "run"]).unwrap().cli.root.directory.as_deref(), Some("run"));
+    assert!(parse(&["--", "run"]).unwrap().cli.command.is_none());
 }
 
 #[test]
 fn hidden_flags_still_parse() {
     assert!(command!(&["run", "--yolo"], Command::Run(args) => args.permissions.auto()));
     assert!(command!(&["run", "--dangerously-skip-permissions"], Command::Run(args) => args.permissions.auto()));
-    assert!(parse(&["mini", "--demo"]).is_ok());
-    assert!(parse(&["--yolo"]).unwrap().cli.root.permissions.auto());
 }
 
 #[test]
@@ -130,8 +115,6 @@ fn server_flags_apply_where_declared() {
     assert_eq!(server(&["session", "list", "--server", "http://a"]).server.as_deref(), Some("http://a"));
     assert!(server(&["--standalone", "run", "hi"]).standalone);
     assert!(server(&["run", "hi", "--standalone"]).standalone);
-    assert_eq!(server(&["--server", "http://a"]).server.as_deref(), Some("http://a"));
-    assert_eq!(server(&["--server", "http://a", "project"]).server.as_deref(), Some("http://a"));
     assert_eq!(server(&["debug", "heap-dump", "--server", "http://a"]).server.as_deref(), Some("http://a"));
     assert!(!server(&["debug", "heap-dump"]).standalone);
 }
@@ -145,7 +128,7 @@ fn a_bare_server_host_gets_a_scheme() {
     for (scheme, host) in local.map(|host| ("http", host)).into_iter().chain(remote.map(|host| ("https", host))) {
         for rest in ["", ":4096", "/base/", ":8443/base"] {
             let bare = format!("{host}{rest}");
-            assert_eq!(server(&["--server", &bare]).server, Some(format!("{scheme}://{bare}")));
+            assert_eq!(server(&["session", "list", "--server", &bare]).server, Some(format!("{scheme}://{bare}")));
             let url = format!("http://{bare}");
             assert_eq!(server(&["session", "list", "--server", &url]).server, Some(url));
         }
@@ -217,7 +200,6 @@ fn short_flags_cluster() {
 
 #[test]
 fn negative_numbers_are_values() {
-    assert_eq!(command!(&["mini", "--replay-limit", "-5"], Command::Mini(args) => args.replay_limit), Some(-5));
     assert_eq!(command!(&["run", "-1.5e3"], Command::Run(args) => args.message), ["-1.5e3"]);
     assert_eq!(command!(&["run", "-.5", "-"], Command::Run(args) => args.message), ["-.5", "-"]);
     assert_eq!(command!(&["stats"], Command::Stats(args) => args.limit), 5);
@@ -225,9 +207,9 @@ fn negative_numbers_are_values() {
 
 #[test]
 fn integers_parse_as_effect_schema_int() {
-    let limit = |value: &str| match parse(&["mini", "--replay-limit", value]) {
+    let limit = |value: &str| match parse(&["stats", "--limit", value]) {
         Ok(invocation) => match invocation.cli.command {
-            Some(Command::Mini(args)) => Ok(args.replay_limit.unwrap()),
+            Some(Command::Stats(args)) => Ok(args.limit),
             _ => unreachable!(),
         },
         Err(error) => Err(error.rsplit_once(". ").unwrap().1.to_string()),
@@ -241,7 +223,6 @@ fn integers_parse_as_effect_schema_int() {
         ("1e3", Ok(1000)),
         ("1.0", Ok(1)),
         ("1.5e1", Ok(15)),
-        ("-0", Ok(0)),
         ("1.5", integer.clone()),
         (".5", integer.clone()),
         ("1e400", integer.clone()),
@@ -260,7 +241,7 @@ fn integers_parse_as_effect_schema_int() {
 #[test]
 fn only_the_first_word_names_a_subcommand() {
     assert_eq!(command!(&["run", "session", "list"], Command::Run(args) => args.message), ["session", "list"]);
-    assert_eq!(parse(&["project"]).unwrap().cli.root.directory.as_deref(), Some("project"));
+    assert!(parse(&["project"]).unwrap().cli.command.is_none());
     assert_eq!(command!(&["run", "-m", "session", "hi"], Command::Run(args) => args.message), ["hi"]);
     assert!(command!(&["session", "list", "-n", "3"], Command::Session(args) => matches!(
         args.command,
@@ -285,18 +266,7 @@ fn aliases_and_values_match() {
         );
     }
     assert!(command!(&["run", "--c"], Command::Run(args) => args.continue_), "an alias also resolves as a long flag");
-    assert!(matches!(
-        command!(&["plugin", "types"], Command::Plugin(args) => args.command),
-        Some(crate::args::PluginCommand::Types { dir: None })
-    ));
-    assert!(matches!(
-        command!(&["plugin", "types", "./my-plugin"], Command::Plugin(args) => args.command),
-        Some(crate::args::PluginCommand::Types { dir: Some(ref d) }) if d == "./my-plugin"
-    ));
-    assert!(matches!(
-        command!(&["plugin", "check", "./my-plugin"], Command::Plugin(args) => args.command),
-        Some(crate::args::PluginCommand::Check { target: Some(ref t) }) if t == "./my-plugin"
-    ));
+    assert!(command!(&["plugin", "check", "./my-plugin"], Command::Plugin { help } => !help));
 }
 
 #[test]

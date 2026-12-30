@@ -73,6 +73,11 @@ export const root = Effect.fn("Project.root")(
 )
 
 const uuid = Schema.is(Schema.String.check(Schema.isUUID(4)))
+export const managedRoot = (data: string) => path.join(data, "projects")
+export function managedWorkspace(root: string, directory: string) {
+  const id = path.relative(root, directory).split(path.sep, 1)[0]
+  return uuid(id) ? AbsolutePath.make(path.join(root, id)) : undefined
+}
 export const ACTIVATE_INTERVAL = 60_000
 const SWEEP_INTERVAL = Duration.hours(1)
 const REMOTE_GIT_TIMEOUT = Duration.seconds(5)
@@ -214,7 +219,9 @@ const layer = Layer.effect(
     const hostLocal = host.available
     const connector = yield* WorkspaceConnector.Service
     const global = yield* Global.Service
-    const scratchRoot = path.join(yield* fs.resolve(global.data), "scratch")
+    const data = yield* fs.resolve(global.data)
+    const scratchRoot = path.join(data, "scratch")
+    const managed = yield* fs.resolve(managedRoot(data))
 
     const directoryID = (directory: AbsolutePath) => ID.make(Hash.fast(`directory:${directory}`))
     const announcing = new Set<string>()
@@ -427,7 +434,7 @@ const layer = Layer.effect(
             .pipe(Effect.orDie)
           const adopted = yield* Effect.filter(markerless, (candidate) =>
             Effect.gen(function* () {
-              if (candidate.id === item.projectID) return false
+              if (candidate.id === item.projectID || managedWorkspace(managed, candidate.directory)) return false
               if (!FSUtil.contains(directory, candidate.directory)) return false
               const found = yield* fs
                 .up({ targets: [".git", ".hg"], start: candidate.directory, stop: directory, mode: "first" })
@@ -822,7 +829,10 @@ const layer = Layer.effect(
         if (options?.persist !== false) yield* upsertProject(db, project).pipe(Effect.orDie)
         return project
       }
-      const native = yield* fs.up({ targets: [".git", ".hg"], start: directory, mode: "first" }).pipe(
+      // A managed project's identity follows its allocated directory, even after git init or adding a remote.
+      const allocated = managedWorkspace(managed, directory)
+      const localRoot = allocated ?? directory
+      const native = yield* fs.up({ targets: [".git", ".hg"], start: localRoot, stop: allocated, mode: "first" }).pipe(
         Effect.map((matches) => matches[0]),
         Effect.orElseSucceed(() => undefined),
       )
@@ -835,21 +845,33 @@ const layer = Layer.effect(
               Effect.tap((entry) => (entry.cacheable ? Effect.void : Cache.invalidate(gitCache, key))),
             )
           : yield* gitDiscover(dotGit)
-        if (discovered.resolved) return yield* save(discovered.resolved, discovered.legacy)
+        if (discovered.resolved) {
+          // Linked worktrees may live outside the managed directory.
+          const canonical = allocated ?? managedWorkspace(managed, discovered.resolved.canonical)
+          if (canonical)
+            return yield* save({
+              id: directoryID(canonical),
+              directory: allocated ?? discovered.resolved.directory,
+              canonical,
+              vcs: discovered.resolved.vcs,
+            })
+          return yield* save(discovered.resolved, discovered.legacy)
+        }
       }
 
       const hg = native && path.basename(native) === ".hg" ? yield* hgDiscover(AbsolutePath.make(native)) : undefined
       if (hg) {
         return yield* save({
           ...hg,
+          ...(allocated && { id: directoryID(allocated) }),
           canonical: hg.directory,
         })
       }
 
       return yield* save({
-        id: directoryID(directory),
-        directory,
-        canonical: directory,
+        id: directoryID(localRoot),
+        directory: localRoot,
+        canonical: localRoot,
         vcs: undefined,
       })
     })

@@ -15,28 +15,20 @@ ignore = []
 # expression: `MIT OR Apache-2.0` needs either, `Apache-2.0 AND ISC` both. The release's third-party notice carries
 # them all.
 allow = [
-    # Most crates, the workspace's own, and OpenTUI's.
+    # Most crates, including the workspace members.
     "MIT",
-    # ring (with ISC), sync_wrapper, tree-sitter-elixir, tree-sitter-hcl; most others offer it beside MIT.
+    # ring (with ISC), sync_wrapper; most others offer it beside MIT.
     "Apache-2.0",
     # subtle.
     "BSD-3-Clause",
-    # notify, tree-sitter-clojure-orchard.
-    "CC0-1.0",
     # webpki-root-certs, the Mozilla root certificates.
     "CDLA-Permissive-2.0",
-    # ring, rustls-webpki, untrusted, inotify, inotify-sys.
+    # ring, rustls-webpki, untrusted.
     "ISC",
     # unicode-ident's Unicode tables.
     "Unicode-3.0",
     # foldhash.
     "Zlib",
-]
-exceptions = [
-    # opentui-sys is `MIT AND LGPL-2.1-or-later`: the OpenTUI library it links statically includes LGPL code,
-    # which ships with its licence files. Allowed for this crate only, so another LGPL crate is read before it
-    # comes in.
-    { crate = "opentui-sys", allow = ["LGPL-2.1-or-later"] },
 ]
 
 [bans]
@@ -50,9 +42,4 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = [
-    # The HCL grammar, which the workspace takes from git at a tag, unlike its other grammars.
-    "https://github.com/tree-sitter-grammars/tree-sitter-hcl",
-    # psychoscript and psychoscript-std, pinned to a release commit.
-    "https://github.com/anomalyco/psychoscript",
-]
+allow-git = []

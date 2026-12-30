@@ -3,13 +3,10 @@ pub mod api;
 pub mod auth;
 pub mod client;
 pub mod debug;
-pub mod default;
 pub mod machine;
 pub mod mcp;
-pub mod mini;
 pub mod models;
 pub mod pair;
-pub mod plugin;
 pub mod reload;
 pub mod run;
 pub mod serve;
@@ -27,14 +24,10 @@ use opencode_util::error;
 pub struct Context {
     /// `--standalone` and `--server` for the selected command, wherever they were given (`args::validate`).
     pub server: ServerFlags,
-    /// The arguments after the program name, decoded once in `main`.
-    pub args: Vec<String>,
-    /// The terminal's OSC 7577 token (`env::take_resume_token`), for the TUI alone.
-    pub resume_token: Option<String>,
 }
 
 pub fn run(context: &Context, cli: &Cli) -> error::Result<()> {
-    let Some(command) = &cli.command else { return default::run(context, &cli.root) };
+    let Some(command) = &cli.command else { return serve::run() };
     match command {
         Command::Upgrade(args) => upgrade::run(context, args),
         Command::Uninstall(args) => uninstall::run(context, args),
@@ -43,16 +36,16 @@ pub fn run(context: &Context, cli: &Cli) -> error::Result<()> {
         Command::Debug(args) => debug::run(context, args),
         Command::Auth(args) => auth::run(context, args),
         Command::Mcp(args) => mcp::run(context, args),
-        Command::Plugin(args) => plugin::run(context, args),
+        Command::Plugin { help: true } => crate::help::print(&["plugin"]),
+        Command::Plugin { help: false } => serve::run(),
         Command::Models => models::run(context),
         Command::Stats(args) => stats::run(context, args),
-        Command::Mini(args) => mini::run(context, args),
         Command::Run(args) => run::run(context, args),
         Command::Session(args) => session::run(context, args),
         Command::Service(args) => service::run(context, args),
         Command::Reload => reload::run(context),
         Command::Machine(args) => machine::run(context, args),
         Command::Pair(args) => pair::run(context, args),
-        Command::Serve(args) => serve::run(context, args),
+        Command::Serve(_) => serve::run(),
     }
 }

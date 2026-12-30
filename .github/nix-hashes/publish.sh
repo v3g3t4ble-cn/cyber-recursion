@@ -25,12 +25,8 @@ if ! git diff --quiet "$GITHUB_SHA" origin/dev -- \
   flake.nix \
   flake.lock \
   nix/node_modules.nix \
-  nix/desktop.nix \
   nix/scripts \
   patches \
-  packages/desktop/Cargo.lock \
-  packages/desktop/crates/terminal/build.rs \
-  packages/desktop/crates/terminal/build_support.rs \
   .github/nix-hashes \
   .github/workflows/bot-nix-hashes.yml \
   .github/workflows/compute-nix-hashes.yml; then

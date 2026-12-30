@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # plan-release.sh: decides version, channel and npm dist-tag from the event, ref and dispatch inputs
-# (INPUT_BUMP, INPUT_VERSION, INPUT_STAGING_PERCENTAGE, INPUT_DRY_RUN) only, and writes them to $GITHUB_OUTPUT.
+# (INPUT_BUMP, INPUT_VERSION, INPUT_RELEASE_NOTES, INPUT_DRY_RUN) only, and writes them to $GITHUB_OUTPUT.
 # Nothing here reads repository files.
 #
 #   schedule or dispatch on dev                        -> dev      0.0.0-dev-<run>   npm tag dev
 #   dispatch on dev with bump/version + release_notes  -> latest   x.y.z             npm tag latest, releasers only
-#   dispatch on dev with version + staging_percentage  -> latest   x.y.z             set_staging=true (no builds; updates rollout on live latest row)
 #   dispatch with dry_run=true                         -> pr       0.0.0-pr-<run>    dry run (no release env)
 #
 # Stable releases are limited to the GitHub logins listed below (case-insensitive).
@@ -27,36 +26,8 @@ case "$raw_bump" in
   *) die "Invalid bump: $raw_bump (expected none, major, minor, or patch)" ;;
 esac
 
-raw_staging=${INPUT_STAGING_PERCENTAGE:-}
-raw_staging=${raw_staging//[[:space:]]/}
-staging_percentage=${raw_staging:-100}
-[[ "$staging_percentage" =~ ^([0-9]|[1-9][0-9]|100)$ ]] ||
-  die "Invalid staging_percentage: $staging_percentage (expected integer 0..100)"
 raw_notes=${INPUT_RELEASE_NOTES:-}
 npm_registry=${OPENCODE_NPM_REGISTRY_URL:-https://registry.npmjs.org}
-
-# Staging dial: dispatch on dev with version + staging_percentage and empty bump/release_notes.
-# Validates only dispatch intent, releaser permissions, and value formats here; live feed verification runs under the publish lock.
-if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/dev ] &&
-  [ "${INPUT_DRY_RUN:-false}" != true ] && [ -n "${INPUT_VERSION:-}" ] && [ -n "$raw_staging" ] &&
-  [ -z "$raw_bump" ] && [ -z "${raw_notes//[[:space:]]/}" ]; then
-  check_releaser
-  version=$INPUT_VERSION
-  if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || [[ "$version" == 0.0.0-* ]]; then
-    die "Invalid release version: $version"
-  fi
-  {
-    echo "version=$version"
-    echo "channel=latest"
-    echo "npm_tag=latest"
-    echo "dry_run=false"
-    echo "node=false"
-    echo "release=false"
-    echo "staging_percentage=$staging_percentage"
-    echo "set_staging=true"
-  } | tee -a "$GITHUB_OUTPUT"
-  exit 0
-fi
 
 versioned=false
 if [ -n "$raw_bump" ] || [ -n "${INPUT_VERSION:-}" ]; then versioned=true; fi
@@ -68,10 +39,6 @@ else
     workflow_dispatch:refs/heads/dev:true) channel="latest" ;;
     *) die "$GITHUB_EVENT_NAME on $GITHUB_REF cannot publish (versioned: $versioned)" ;;
   esac
-fi
-
-if [ "$channel" != latest ] && [ "$staging_percentage" != 100 ]; then
-  die "staging_percentage is only supported on latest releases"
 fi
 
 if [ "$channel" = latest ] && [ -z "${raw_notes//[[:space:]]/}" ]; then
@@ -123,6 +90,4 @@ if [ "$channel" = pr ]; then dry_run=true; fi
   echo "dry_run=$dry_run"
   echo "node=$node"
   echo "release=$release"
-  echo "staging_percentage=$staging_percentage"
-  echo "set_staging=false"
 } | tee -a "$GITHUB_OUTPUT"

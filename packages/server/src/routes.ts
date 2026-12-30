@@ -18,6 +18,7 @@ import { BrowserTunnelGateway } from "@opencode/core/experimental/browser-tunnel
 import { PtyTicket } from "@opencode/core/pty/ticket"
 import { PersistentPty } from "@opencode/core/persistent-pty"
 import { Project } from "@opencode/core/project"
+import { ProjectManager } from "@opencode/core/project/manager"
 import { BlobStore } from "@opencode/core/blob-store"
 import { VideoGeneration } from "@opencode/core/video-generation"
 import { Worktree } from "@opencode/core/worktree"
@@ -95,6 +96,7 @@ const applicationServiceNodes = [
   httpClient,
   Job.node,
   Project.node,
+  ProjectManager.node,
   Project.sweepNode,
   Worktree.node,
   Session.node,
@@ -207,7 +209,7 @@ function makeRoutes(
     PersistentPty.node.replace(PersistentPty.configured(options.pty)),
     Bus.node.replace(Bus.configured({ persist: options.events?.persist })),
     App.node.replace(App.configured(options.app)),
-    ModelsDev.node.replace(ModelsDev.configured(options.models)),
+    ModelsDev.node.replace(ModelsDev.disabled),
     httpFetch.replace(fetchLayer(options.fetch)),
     Watcher.node.replace(Watcher.configured({ enabled: options.fs?.filewatcher })),
     FileWatch.node.replace(FileWatch.configured({ enabled: options.fs?.filewatcher })),
@@ -259,6 +261,7 @@ function makeRoutes(
             PermissionSaved.Service,
             PluginUpdate.Service,
             Project.Service,
+            ProjectManager.Service,
             WellKnown.Service,
           )(context),
         ),

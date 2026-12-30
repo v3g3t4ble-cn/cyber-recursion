@@ -5,29 +5,30 @@ import { brotliCompress, constants } from "node:zlib"
 import { AppArchive } from "../src/app-archive"
 import { collectFiles } from "./files"
 
-const DEFAULT_WEB_DIR = path.resolve(import.meta.dirname, "../../desktop/target/web")
-const REQUIRED_WEB_ASSETS = ["index.html", "boot.js", "app.js", "app_bg.wasm"] as const
+const DEFAULT_WEB_DIR = path.resolve(import.meta.dirname, "../../web/dist")
 
 export async function buildAppArchive(channel: string, _version: string, options?: { skipBuild?: boolean }) {
   if (options?.skipBuild) return AppArchive.encode([])
   const explicit = process.env.OPENCODE_WEB_DIR?.trim()
   const root = explicit ? path.resolve(explicit) : DEFAULT_WEB_DIR
-  if (!existsSync(root)) {
+  const index = Bun.file(path.join(root, "index.html"))
+  if (!(await index.exists())) {
     throw new Error(
-      `Rune Web bundle not found at ${root}. Build packages/desktop/apps/web (cd packages/desktop && pwsh scripts/web.ps1 -NoServe), set OPENCODE_WEB_DIR, or pass --skip-web-ui for a headless build.`,
+      `Web bundle not found at ${root}. Run bun run --cwd packages/web build, set OPENCODE_WEB_DIR, or pass --skip-web-ui for a headless build.`,
     )
   }
-  const missing = REQUIRED_WEB_ASSETS.filter((asset) => !existsSync(path.join(root, asset)))
-  if (missing.length > 0) {
+  // Vite changes the entry filename on every content change. A stale chunk alone is not a usable build.
+  const entry = (await index.text()).match(/<script\b[^>]*\bsrc=["']\/?([^"'?#]+\.js)(?:\?[^"'#]*)?["']/i)?.[1]
+  if (!entry || !existsSync(path.join(root, entry))) {
     throw new Error(
-      `Rune Web bundle at ${root} is incomplete (missing ${missing.join(", ")}). Rebuild packages/desktop/apps/web or pass --skip-web-ui for a headless build.`,
+      `Web bundle at ${root} is incomplete (missing ${entry ?? "entry script"}). Run bun run --cwd packages/web build.`,
     )
   }
   return AppArchive.encode(
     await Promise.all(
       (await collectFiles(root))
         .map((key) => key.replaceAll(path.sep, "/"))
-        // Rune's web build writes `.br` sidecars alongside assets; skip them so we never double-compress.
+        // Skip precompressed sidecars and source maps.
         .filter((key) => !key.endsWith(".br") && !key.endsWith(".map") && key !== "SHA256SUMS")
         .toSorted()
         .map(async (key) => {

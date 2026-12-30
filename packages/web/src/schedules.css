@@ -1,0 +1,115 @@
+.schedule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 24px;
+  align-items: center;
+  padding: 18px 20px;
+  border-top: 1px solid var(--border);
+}
+.schedule-info {
+  min-width: 0;
+}
+.schedule-info > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.schedule-info strong,
+.schedule-info p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.schedule-info p,
+.schedule-note,
+.schedule-time,
+.schedule-form p {
+  font-size: 13px;
+  color: var(--soft);
+  margin: 0;
+}
+.schedule-note {
+  padding: 0 20px 15px;
+}
+.schedule-info p {
+  margin-top: 6px;
+  max-height: 105px;
+  overflow-y: auto;
+}
+.schedule-info [data-status] {
+  flex: none;
+  color: var(--soft);
+  background: var(--hover);
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.schedule-info [data-status="active"] {
+  color: var(--accent);
+  background: var(--focus);
+}
+.schedule-info [data-status="paused"],
+.schedule-info [data-outcome="skipped"],
+.schedule-info [data-outcome="disabled"],
+.schedule-info [data-outcome="late"] {
+  color: var(--amber);
+}
+.schedule-info [data-outcome="failed"],
+.schedule-form [role="alert"] {
+  color: var(--red, #cf4149);
+}
+.schedule-info [role="alert"] {
+  display: block;
+}
+.schedule-info .go {
+  margin-top: 7px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.schedule-time {
+  display: grid;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-actions,
+.schedule-frequency {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.schedule-actions .ant-btn-text {
+  color: var(--soft);
+}
+.schedule-form {
+  display: grid;
+  gap: 16px;
+  margin: 20px auto;
+}
+.schedule-form > div,
+.schedule-form > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.schedule-frequency .ant-select {
+  min-width: 95px;
+}
+.schedule-form input[type="datetime-local"] {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 960px) {
+  .schedule-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 16px;
+  }
+  .schedule-info {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 520px) {
+  .schedule-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

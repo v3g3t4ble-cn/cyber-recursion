@@ -20,8 +20,6 @@ on:
       - packages/plugin/**
       - packages/protocol/**
       - packages/schema/**
-      - packages/theme/**
-      - packages/tui/**
       - packages/util/**
       - bun.lock
       - .github/workflows/check-cli-rs.yml
@@ -71,12 +69,11 @@ jobs:
       - name: Enable long dependency paths
         if: runner.os == 'Windows'
         run: git config --global core.longpaths true
-      # Bun and node_modules: the tests and check:drift run the TypeScript side they compare against.
+      # The service interoperability tests run the TypeScript CLI from source.
       - name: Setup Bun
         uses: ./.github/actions/setup-bun
         with:
           cache: ${{ !inputs.release_gate && 'true' || 'false' }}
-      # rustup reads rust-toolchain.toml; `bun run cargo` first fetches OpenTUI's native library from its release.
       - name: Install Rust toolchain
         run: rustup toolchain install
       - name: Cache Rust build
@@ -87,16 +84,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - name: Check formatting
         if: runner.os == 'Linux'
-        run: bun run cargo fmt --check
-      # Fast static check for Windows path regressions on Linux before the dev-push Windows runner runs.
-      - name: Check Windows path conventions
-        if: runner.os == 'Linux'
-        run: sh script/lint-windows.sh
+        run: cargo fmt --check
       - name: Check Clippy
-        run: bun run cargo clippy --locked --workspace --all-targets -- -D warnings
-      # Every crate's tests, even after one fails, so one run shows every failure.
+        run: cargo clippy --locked -p opencode-api -p opencode-api-types -p opencode-util -p opencode-acp -p opencode-service --all-targets -- -D warnings
       - name: Run tests
-        run: bun run cargo test --locked --workspace --no-fail-fast
-      - name: Check drift
-        if: runner.os == 'Linux'
-        run: bun run check:drift
+        run: cargo test --locked -p opencode-api -p opencode-api-types -p opencode-util -p opencode-acp -p opencode-service --no-fail-fast

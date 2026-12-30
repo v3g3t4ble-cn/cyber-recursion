@@ -1,10 +1,11 @@
+import { ConfigModelApi } from "@opencode/core/config/model-api"
 import { Credential } from "@opencode/core/credential"
 import { FileSystem } from "@opencode/core/filesystem"
 import { Integration } from "@opencode/core/integration"
 import { Location } from "@opencode/core/location"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
 import { AbsolutePath } from "@opencode/core/schema"
-import { ConflictError } from "@opencode/protocol/errors"
+import { ConflictError, InvalidRequestError } from "@opencode/protocol/errors"
 import { Global } from "@opencode/util/global"
 import { Effect } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
@@ -19,6 +20,48 @@ export const CredentialHandler = HttpApiBuilder.group(Api, "server.credential", 
     // policy, the Console document, and user config.
     const services = locations.get(Location.Ref.make({ directory: AbsolutePath.make(global.config) }))
     return handlers
+      .handle(
+        "credential.model.list",
+        Effect.fnUntraced(function* () {
+          const credential = yield* Credential.Service
+          return { data: ConfigModelApi.list(yield* credential.all()) }
+        }),
+      )
+      .handle(
+        "credential.model.save",
+        Effect.fnUntraced(function* (ctx) {
+          const input = ctx.payload
+          const settings = ConfigModelApi.settings(input)
+          if (!settings) return yield* new InvalidRequestError({ message: "Invalid model API URL or model ID" })
+          const credential = yield* Credential.Service
+          const row = input.credentialID !== undefined ? yield* credential.get(input.credentialID) : undefined
+          const previous = row && ConfigModelApi.info(row)
+          if (input.credentialID !== undefined && !previous)
+            return yield* new InvalidRequestError({ message: "Unknown model API connection", field: "credentialID" })
+          // Give a different endpoint its own identity. Already running requests still reference the old provider.
+          const same = previous?.baseURL === settings.baseURL && previous.format === settings.format
+          const integrationID = same ? previous.providerID : Integration.ID.make("model-api-" + crypto.randomUUID())
+          yield* requireConnectable(integrationID).pipe(
+            Effect.provide(services),
+            Effect.catchIf((error) => error instanceof FileSystem.DirectoryNotFoundError, Effect.die),
+          )
+          const key = input.apiKey?.trim() || (same && row?.value.type === "key" ? row.value.key : undefined)
+          if (!key || /[\r\n]/.test(key))
+            return yield* new InvalidRequestError({
+              message: "A valid API key is required for this endpoint",
+              field: "apiKey",
+            })
+          const label = input.name?.trim() || new URL(settings.baseURL).host
+          const value = Credential.Key.make({ type: "key", key, metadata: { modelAPI: settings } })
+          if (same) {
+            yield* credential.update(previous.credentialID, { value, label, notify: true })
+            return { data: { ...previous, ...settings, name: label } }
+          }
+          const created = yield* credential.create({ integrationID, value, label })
+          if (previous) yield* credential.remove(previous.credentialID)
+          return { data: { ...settings, credentialID: created.id, providerID: integrationID, name: label } }
+        }),
+      )
       .handle(
         "credential.list",
         Effect.fnUntraced(function* () {

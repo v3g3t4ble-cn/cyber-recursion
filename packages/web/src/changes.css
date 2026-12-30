@@ -1,0 +1,109 @@
+.changes {
+  font-size: 13px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.changes-header,
+.changes-total,
+.changed-file summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.changes-header {
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+.changes-header strong,
+.changed-file bdi {
+  color: var(--ink);
+  font-weight: 550;
+}
+.changes-header p {
+  margin: 3px 0 0;
+  line-height: 1.6;
+}
+.changes-total {
+  margin-bottom: 10px;
+}
+.changed-file {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.changed-file summary {
+  padding: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.changed-file summary::-webkit-details-marker {
+  display: none;
+}
+.changed-file summary:hover,
+.changed-file[open] summary {
+  background: var(--rail);
+}
+.changed-file[open] summary svg {
+  transform: rotate(90deg);
+}
+.changed-file summary small {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.changed-file bdi {
+  flex: 1;
+  min-width: 0;
+}
+.changed-file p {
+  padding-inline: 12px;
+}
+.changes .diff-add {
+  color: var(--green);
+}
+.changes .diff-del {
+  color: var(--red);
+}
+.changed-file pre {
+  margin: 0;
+  overflow: auto;
+  font:
+    12px/1.75 ui-monospace,
+    "SFMono-Regular",
+    Consolas,
+    monospace;
+  tab-size: 2;
+  color: var(--ink);
+}
+.changed-file pre span {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  padding-inline: 8px;
+}
+.changed-file pre i {
+  display: inline-block;
+  width: 6ch;
+  margin-right: 1ch;
+  user-select: none;
+  font-style: normal;
+  text-align: right;
+  color: var(--soft);
+}
+.changed-file pre .diff-hunk {
+  color: var(--accent);
+  background: var(--focus);
+}
+.changed-file pre :is(.diff-add, .diff-del) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+@media (max-width: 767px) {
+  .changed-file summary {
+    padding: 10px 8px;
+    gap: 6px;
+  }
+  .changed-file pre i {
+    width: 4ch;
+  }
+}

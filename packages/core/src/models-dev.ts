@@ -18,7 +18,7 @@ import { Provider } from "./provider.js"
 import { ProviderPackages } from "./provider-packages.js"
 import { Variant } from "./variant.js"
 import { KV } from "./kv.js"
-import { bundled } from "./models-dev/bundled.js"
+import path from "node:path"
 import { isV1, toV2 } from "./models-dev/v1.js"
 
 // Only the fields opencode reads are decoded. Unknown keys are ignored, and a model that
@@ -1050,25 +1050,6 @@ export const decodeCompiledSnapshot = (compiled: CompiledSnapshot, today = utcDa
     applyDateCosts((await gunzipJson(compiled.base)) as readonly Snapshot[], compiled.dateCosts, today),
   )
 
-// Bundled snapshot of the catalog at `catalogPath`, committed at
-// packages/core/src/models-dev/snapshot.txt and refreshed via
-// `bun run script/update-models-snapshot.ts`. Production builds pre-normalize
-// and gzip it into `models-dev/bundled.ts`, while dev and tests decode the raw
-// snapshot directly. Cached once per isolate (invalidated on UTC day rollover
-// for date-scoped promo prices) because one isolate can host many runtimes
-// (Cloudflare colocates Durable Object instances).
-const bundledCache: { day?: string; value?: readonly Snapshot[] } = {}
-const bundledSnapshot = Effect.suspend(() => {
-  const day = utcDay()
-  if (bundledCache.day !== day) {
-    bundledCache.day = day
-    bundledCache.value = undefined
-  }
-  if (bundledCache.value) return Effect.succeed(bundledCache.value)
-  const load = typeof bundled === "string" ? decodeSnapshot(bundled) : decodeCompiledSnapshot(bundled, day)
-  return load.pipe(Effect.tap((snapshot) => Effect.sync(() => (bundledCache.value = snapshot))))
-})
-
 // Versioned so an entry cached for another catalog query or format is never read: v1 was the v1 API, v2 had no
 // realtime models, v3 no embedding or transcription models, v4 stored raw JSON bodies, v5 had no speeds, v6 no promotions,
 // v7 only stored subscription model IDs, v8 omitted declared effort defaults, v9 omitted API-specific efforts,
@@ -1236,8 +1217,12 @@ export const layer = (options?: Options) =>
         if (pending) return pending
         const cached = yield* loadFromCache()
         if (cached) return cached
-        const bundled = options?.snapshot === false ? undefined : yield* bundledSnapshot
-        if (bundled) return bundled
+        // The standalone catalog library can read its source fixture. Released
+        // applications do not ship a provider snapshot.
+        if (options?.snapshot !== false) {
+          const text = yield* fs.readFileStringSafe(path.join(import.meta.dirname, "models-dev", "snapshot.txt"))
+          if (text) return yield* decodeSnapshot(text)
+        }
         if (!fetch) return []
         return yield* lock.withPermit(
           Effect.gen(function* () {
@@ -1326,5 +1311,13 @@ export function configured(options?: Options) {
 }
 
 export const node = configured()
+
+// The workbench reads only saved API connections. Even consumers such as Voice
+// must not start the remote refresh loop or open a cached catalog.
+export const disabled = makeGlobalNode({
+  service: Service,
+  layer: Layer.succeed(Service, Service.of({ get: () => Effect.succeed([]), refresh: () => Effect.void })),
+  deps: [],
+})
 
 export * as ModelsDev from "./models-dev.js"

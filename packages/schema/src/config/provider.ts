@@ -72,10 +72,10 @@ export const Reasoning = Schema.Union([
 ]).annotate({ identifier: "Config.Model.Reasoning" })
 export type Reasoning = typeof Reasoning.Type
 
-export const DiscoveryFormat = Schema.Literals(["openai", "openrouter", "litellm"]).annotate({
+export const DiscoveryFormat = Schema.Literals(["openai", "openrouter", "litellm", "anthropic", "gemini"]).annotate({
   identifier: "Config.Provider.DiscoveryFormat",
   description:
-    "How to read the gateway's model list: `openai` reads model IDs, `openrouter` also limits, modalities, tool and reasoning support and prices, `litellm` reads LiteLLM's `/v1/model/info`.",
+    "How to read the model list. `openai` and `anthropic` read model IDs using their respective authentication and pagination rules. `gemini` lists models supporting generateContent. `openrouter` also reads limits, modalities, tool and reasoning support and prices. `litellm` reads LiteLLM's `/v1/model/info`.",
 })
 
 export class Discovery extends Schema.Class<Discovery>("Config.Provider.Discovery")({

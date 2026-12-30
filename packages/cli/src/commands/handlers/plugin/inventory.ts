@@ -1,13 +1,10 @@
 import { EOL } from "node:os"
-import { Cause, Effect, Exit, FileSystem } from "effect"
+import { Effect } from "effect"
 import { OpenCode } from "@opencode/client"
 import { Service } from "@opencode/client/effect/service"
-import { Npm } from "@opencode/util/npm"
-import { Config } from "../../../config"
 import { ServerConnection } from "../../../services/server-connection"
 
 export interface Item {
-  readonly runtime: "Server" | "TUI"
   readonly target: string
   readonly name: string
   readonly version?: string
@@ -27,12 +24,11 @@ export const inspect = Effect.fn("cli.plugin.inspect")(function* (selected?: str
     selected === undefined || serverTargets.has(selected)
       ? yield* Effect.promise(() => client.plugin.check({ location, ...(selected ? { target: selected } : {}) }))
       : listed
-  const serverItems = server.data.flatMap((plugin): Item[] => {
+  const items = server.data.flatMap((plugin): Item[] => {
     if (plugin.source.type !== "package") return []
     if (selected !== undefined && plugin.source.target !== selected) return []
     return [
       {
-        runtime: "Server",
         target: plugin.source.target,
         name: plugin.id ?? plugin.source.target,
         ...(plugin.source.version ? { version: displayVersion(plugin.source.version) } : {}),
@@ -41,44 +37,6 @@ export const inspect = Effect.fn("cli.plugin.inspect")(function* (selected?: str
       },
     ]
   })
-
-  const config = yield* Config.Service
-  const info = yield* config.get()
-  const configured = [
-    ...new Set(
-      (info.plugins ?? []).flatMap((entry) => {
-        const target = typeof entry === "string" ? entry : entry.package
-        if (target.startsWith("-") || target === "*" || target.endsWith(".*") || target.startsWith("opencode.")) return []
-        return [target]
-      }),
-    ),
-  ]
-  const tuiTargets = yield* Effect.promise(async () => {
-    const installable = await Promise.all(configured.map((target) => Npm.isInstallablePackage(target)))
-    return configured.filter((target, index) => installable[index] && (selected === undefined || target === selected))
-  })
-  const fs = yield* FileSystem.FileSystem
-  const npm = yield* Npm.Service
-  const tuiItems = yield* Effect.forEach(
-    tuiTargets,
-    (target) =>
-      Effect.gen(function* () {
-        const installed = yield* npm.resolve(target)
-        // An install that never completed (e.g. interrupted at startup) leaves nothing to check, so updating installs it.
-        const present = yield* fs.exists(installed.directory).pipe(Effect.orElseSucceed(() => false))
-        const outdated = present ? yield* npm.check(target).pipe(Effect.exit) : Exit.succeed(true)
-        return {
-          runtime: "TUI" as const,
-          target,
-          name: target,
-          ...(installed.version ? { version: displayVersion(installed.version) } : {}),
-          outdated: Exit.isSuccess(outdated) && outdated.value,
-          ...(Exit.isFailure(outdated) ? { error: Cause.pretty(outdated.cause) } : {}),
-        }
-      }),
-    { concurrency: "unbounded" },
-  )
-  const items = [...serverItems, ...tuiItems]
   if (selected !== undefined && !items.length) return yield* Effect.fail(new Error(`Plugin is not configured: ${selected}`))
   return { client, location, items }
 })
@@ -88,17 +46,12 @@ export function displayVersion(version: string) {
 }
 
 export function format(items: readonly Item[]) {
-  return ["Server", "TUI"]
-    .flatMap((runtime) => {
-      const rows = items.filter((item) => item.runtime === runtime)
-      if (!rows.length) return []
-      return [
-        runtime,
-        ...rows.map(
-          (item) =>
-            `  ${item.name}${item.version ? ` ${item.version}` : ""} (${item.error ? "check failed" : item.outdated ? "update available" : "current"})`,
-        ),
-      ]
-    })
-    .join(EOL)
+  if (!items.length) return ""
+  return [
+    "Server",
+    ...items.map(
+      (item) =>
+        `  ${item.name}${item.version ? ` ${item.version}` : ""} (${item.error ? "check failed" : item.outdated ? "update available" : "current"})`,
+    ),
+  ].join(EOL)
 }

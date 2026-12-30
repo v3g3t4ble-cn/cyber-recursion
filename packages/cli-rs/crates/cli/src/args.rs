@@ -15,9 +15,6 @@ pub struct Spec {
     pub commands: &'static [Spec],
     /// `Command.unlisted`: still parses, but stays out of its parent's help, completions, typo suggestions and wizard.
     pub hidden: bool,
-    /// opencode-native's own subcommand, which the TypeScript CLI does not have: the tests that hold the table,
-    /// help, wizard and completions to TypeScript's leave it out (as `Flag::own` does; `F16-script-plugins`).
-    pub own: bool,
 }
 
 pub enum Param {
@@ -174,15 +171,11 @@ impl Kind {
 
 impl Spec {
     const fn new(name: &'static str, description: &'static str) -> Spec {
-        Spec { name, alias: None, description, globals: &[], params: &[], commands: &[], hidden: false, own: false }
+        Spec { name, alias: None, description, globals: &[], params: &[], commands: &[], hidden: false }
     }
 
     const fn hidden(self) -> Spec {
         Spec { hidden: true, ..self }
-    }
-
-    const fn own(self) -> Spec {
-        Spec { own: true, ..self }
     }
 
     const fn alias(self, alias: &'static str) -> Spec {
@@ -289,9 +282,6 @@ const YOLO: Param = Param::Flag(boolean("yolo", "").hidden());
 const DANGEROUSLY: Param = Param::Flag(boolean("dangerously-skip-permissions", "").hidden());
 const CONTINUE: Param = Param::Flag(boolean("continue", "Continue the last session").alias(&["c"]));
 const SESSION: Param = Param::Flag(string("session", SESSION_TEXT).alias(&["s"]));
-const PROMPT: Param = Param::Flag(string("prompt", "Prompt to use").alias(&["p"]));
-const NO_PLUGINS: Param =
-    Param::Flag(boolean("no-plugins", "Start with no external plugins (script, TypeScript)").own());
 const AGENT: Param = Param::Flag(string("agent", "Agent to use"));
 const FORMAT: Param = Param::Flag(
     choice("format", "Output format", OutputFormat::CHOICES).count(Count::Default(Default::Text("default"))),
@@ -311,19 +301,17 @@ const MCP_NAME: &str = "Name of the MCP server";
 const MACHINE_NAME: &str = "Name of the machine";
 const KEY: &str = "Service setting or env";
 
-pub static ROOT: Spec = Spec::new("opencode", "OpenCode command line interface")
+pub static ROOT: Spec = Spec::new("opencode", "Start the local web server or run a command")
     .globals(&[PRINT_LOGS])
     .params(&[
-        Param::Flag(STANDALONE),
-        Param::Flag(SERVER),
-        AUTO,
-        YOLO,
-        DANGEROUSLY,
-        Param::Arg(optional("directory", "Directory to start OpenCode in")),
-        CONTINUE,
-        SESSION,
-        PROMPT,
-        NO_PLUGINS,
+        Param::Arg(optional("directory", "Directory to serve")),
+            Param::Flag(string("hostname", "Hostname to listen on")),
+            Param::Flag(int("port", "Port to listen on (0 selects a free port)").check(Check::Between(0, 65_535))),
+            Param::Flag(
+                string("cors", "Additional allowed CORS origin (repeat for multiple origins)")
+                    .check(Check::NonEmpty)
+                    .count(Count::Repeated { min: Some(0), max: None, optional: false }),
+            ),
     ])
     .commands(&[
         Spec::new("upgrade", "Upgrade OpenCode to the latest or a specific version").alias("update").params(&[
@@ -409,12 +397,6 @@ pub static ROOT: Spec = Spec::new("opencode", "OpenCode command line interface")
                 .params(&[Param::Arg(optional("target", "Configured package target; omit to update all outdated plugins"))]),
             Spec::new("remove", "Remove a plugin from global configuration")
                 .params(&[Param::Arg(arg("package", "configured package specifier"))]),
-            Spec::new("types", "Write or print TypeScript types for script plugins")
-                .own()
-                .params(&[Param::Arg(optional(
-                    "dir",
-                    "Plugin directory to write opencode-plugin.d.ts and psychoscript.d.ts into; omit to print to stdout",
-                ))]),
         ]),
         Spec::new("models", "List all available models").globals(SERVER_FLAGS),
         Spec::new("stats", "Show shareable usage statistics").globals(SERVER_FLAGS).params(&[
@@ -432,20 +414,6 @@ pub static ROOT: Spec = Spec::new("opencode", "OpenCode command line interface")
                     .count(Count::Default(Default::Int(5))),
             ),
             Param::Flag(boolean("json", "Output statistics as JSON")),
-        ]),
-        Spec::new("mini", "Start the minimal interactive interface").globals(SERVER_FLAGS).params(&[
-            CONTINUE,
-            SESSION,
-            Param::Flag(boolean("fork", "Fork the session when continuing")),
-            Param::Flag(
-                boolean("replay", "Restore session history on resume and resize (disable with --no-replay)")
-                    .count(Count::Optional),
-            ),
-            Param::Flag(int("replay-limit", "Limit replay to the newest N messages (default: 200)")),
-            Param::Flag(string("model", "Model to use in the format provider/model").alias(&["m"])),
-            AGENT,
-            PROMPT,
-            Param::Flag(boolean("demo", "").hidden()),
         ]),
         Spec::new("run", "Run OpenCode with a message").globals(SERVER_FLAGS).params(&[
             Param::Arg(variadic("message", "Message to send", 0, None)),
@@ -541,8 +509,8 @@ pub static ROOT: Spec = Spec::new("opencode", "OpenCode command line interface")
             ).alias(&["y"])),
         ]),
         Spec::new("serve", "Start the v2 API and web server").params(&[
-            Param::Flag(string("hostname", "")),
-            Param::Flag(int("port", "").check(Check::Between(0, 65_535))),
+            Param::Flag(string("hostname", "Hostname to listen on")),
+            Param::Flag(int("port", "Port to listen on (0 selects a free port)").check(Check::Between(0, 65_535))),
             Param::Flag(
                 string("cors", "Additional allowed CORS origin (repeat for multiple origins)")
                     .check(Check::NonEmpty)
@@ -611,7 +579,6 @@ choices!(LogLevel {
 /// The parsed command line a handler runs with.
 #[derive(Debug)]
 pub struct Cli {
-    pub root: RootArgs,
     pub global: GlobalArgs,
     pub command: Option<Command>,
 }
@@ -621,19 +588,6 @@ pub struct Cli {
 pub struct GlobalArgs {
     pub log_level: Option<LogLevel>,
     pub print_logs: bool,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct RootArgs {
-    pub standalone: bool,
-    pub server: Option<String>,
-    pub permissions: PermissionFlags,
-    pub directory: Option<String>,
-    pub continue_: bool,
-    pub session: Option<String>,
-    pub prompt: Option<String>,
-    /// `--no-plugins`: the TUI loads no external plugin.
-    pub no_plugins: bool,
 }
 
 /// `--standalone` and `--server` on a command that declares them; they apply to its subcommands too.
@@ -666,10 +620,9 @@ pub enum Command {
     Debug(DebugArgs),
     Auth(AuthArgs),
     Mcp(McpArgs),
-    Plugin(PluginArgs),
+    Plugin { help: bool },
     Models,
     Stats(StatsArgs),
-    Mini(MiniArgs),
     Run(RunArgs),
     Session(SessionArgs),
     Service(ServiceArgs),
@@ -804,21 +757,6 @@ pub struct McpLogoutArgs {
 }
 
 #[derive(Debug)]
-pub struct PluginArgs {
-    pub command: Option<PluginCommand>,
-}
-
-#[derive(Debug)]
-pub enum PluginCommand {
-    List,
-    Add,
-    Check { target: Option<String> },
-    Update,
-    Remove,
-    Types { dir: Option<String> },
-}
-
-#[derive(Debug)]
 pub struct StatsArgs {
     pub days: Option<u32>,
     pub year: Option<u16>,
@@ -830,29 +768,6 @@ pub struct StatsArgs {
     pub full: bool,
     pub limit: u32,
     pub json: bool,
-}
-
-#[derive(Debug)]
-pub struct MiniArgs {
-    pub continue_: bool,
-    pub session: Option<String>,
-    pub fork: bool,
-    pub replay: bool,
-    pub no_replay: bool,
-    pub replay_limit: Option<i64>,
-    pub model: Option<String>,
-    pub agent: Option<String>,
-    pub prompt: Option<String>,
-}
-
-impl MiniArgs {
-    pub fn replay(&self) -> Option<bool> {
-        match (self.replay, self.no_replay) {
-            (true, _) => Some(true),
-            (_, true) => Some(false),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Debug)]
@@ -1009,20 +924,7 @@ impl Cli {
     /// The typed arguments of the command at `path` (names below the root), from the values `parse` checked
     /// against its params.
     pub fn new(path: &[&str], values: &mut Values, global: GlobalArgs) -> Cli {
-        let root = match path {
-            [] => RootArgs {
-                standalone: values.flag("standalone"),
-                server: values.string("server"),
-                permissions: permissions(values),
-                directory: values.string("directory"),
-                continue_: values.flag("continue"),
-                session: values.string("session"),
-                prompt: values.string("prompt"),
-                no_plugins: values.flag("no-plugins"),
-            },
-            _ => RootArgs::default(),
-        };
-        Cli { root, global, command: command(path, values) }
+        Cli { global, command: command(path, values) }
     }
 }
 
@@ -1091,17 +993,7 @@ fn command(path: &[&str], v: &mut Values) -> Option<Command> {
                 _ => Some(McpCommand::Logout(McpLogoutArgs { name: v.text("name") })),
             },
         }),
-        ["plugin", rest @ ..] => Command::Plugin(PluginArgs {
-            command: match rest {
-                [] => None,
-                ["list"] => Some(PluginCommand::List),
-                ["add"] => Some(PluginCommand::Add),
-                ["check"] => Some(PluginCommand::Check { target: v.string("target") }),
-                ["update"] => Some(PluginCommand::Update),
-                ["types"] => Some(PluginCommand::Types { dir: v.string("dir") }),
-                _ => Some(PluginCommand::Remove),
-            },
-        }),
+        ["plugin", rest @ ..] => Command::Plugin { help: rest.is_empty() },
         ["models"] => Command::Models,
         ["stats"] => Command::Stats(StatsArgs {
             days: v.int("days").map(saturate),
@@ -1115,20 +1007,6 @@ fn command(path: &[&str], v: &mut Values) -> Option<Command> {
             limit: v.int("limit").map_or(5, saturate),
             json: v.flag("json"),
         }),
-        ["mini"] => {
-            let replay = v.optional_flag("replay");
-            Command::Mini(MiniArgs {
-                continue_: v.flag("continue"),
-                session: v.string("session"),
-                fork: v.flag("fork"),
-                replay: replay == Some(true),
-                no_replay: replay == Some(false),
-                replay_limit: v.int("replay-limit"),
-                model: v.string("model"),
-                agent: v.string("agent"),
-                prompt: v.string("prompt"),
-            })
-        }
         ["run"] => Command::Run(RunArgs {
             message: v.list("message"),
             continue_: v.flag("continue"),

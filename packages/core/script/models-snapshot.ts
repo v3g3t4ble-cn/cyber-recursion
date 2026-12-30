@@ -1,5 +1,4 @@
 import { gzipSync } from "node:zlib"
-import type { BunPlugin } from "bun"
 import { Effect, Schema } from "effect"
 import { ModelsDev } from "../src/models-dev"
 
@@ -16,8 +15,7 @@ export async function fetchModelsSnapshot() {
   return validateModelsSnapshot(trim(await response.text()))
 }
 
-// Model fields opencode never reads. Dropping them keeps the bundled copy small; every
-// other field, including ones models.dev adds later, is kept as published.
+// Strip unused fields to keep the test fixture small. Preserve future fields from models.dev.
 const UNUSED_MODEL_FIELDS = new Set([
   "description",
   "canonical_id",
@@ -65,40 +63,10 @@ async function validateModelsSnapshot(text: string) {
   return { text, providers }
 }
 
-async function compile(text: string) {
+export async function compileModelsSnapshot(text: string): Promise<ModelsDev.CompiledSnapshot> {
   const { snapshots, dateCosts } = await Effect.runPromise(ModelsDev.decodeSnapshotForCompile(text))
-  const compiled: ModelsDev.CompiledSnapshot = {
+  return {
     base: gzipSync(JSON.stringify(snapshots), { level: 9 }).toString("base64"),
     dateCosts,
-  }
-  return { compiled, providers: snapshots.length }
-}
-
-export async function compileModelsSnapshot(text: string): Promise<ModelsDev.CompiledSnapshot> {
-  return (await compile(text)).compiled
-}
-
-export function compiledModelsSnapshotModule(compiled: ModelsDev.CompiledSnapshot) {
-  return `export const bundled = ${JSON.stringify(compiled)}\n`
-}
-
-export async function bundledModelsSnapshot() {
-  const file = process.env.OPENCODE_MODELS_SNAPSHOT
-  const { compiled, providers } = await compile(await Bun.file(file ?? committedSnapshot).text())
-  if (file) {
-    if (providers < MINIMUM_PROVIDERS)
-      throw new Error(`models.dev catalog has ${providers} providers, expected at least ${MINIMUM_PROVIDERS}`)
-    console.log(`bundling models.dev catalog from ${file} (${providers} providers)`)
-  }
-  return compiled
-}
-
-export function modelsSnapshotPlugin(compiled: ModelsDev.CompiledSnapshot): BunPlugin {
-  const contents = compiledModelsSnapshotModule(compiled)
-  return {
-    name: "opencode-models-snapshot",
-    setup(build) {
-      build.onLoad({ filter: /models-dev[/\\]bundled\.[jt]s$/ }, () => ({ contents, loader: "js" }))
-    },
   }
 }

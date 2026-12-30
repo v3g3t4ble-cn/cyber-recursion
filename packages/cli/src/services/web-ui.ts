@@ -64,8 +64,8 @@ function serveUI(
   const html = name === "index.html"
   const etag = etagFor(etags, name, file, encoded !== undefined)
   const headers = {
-    "content-type": contentType(name),
-    // Rune Web filenames are unhashed (app.js, app_bg.wasm, boot.js), so every response revalidates via ETag.
+    "content-type": FSUtil.mimeType(name),
+    // Keep the shell and unversioned public assets fresh across web builds.
     "cache-control": "no-cache",
     etag,
     "content-security-policy": html
@@ -84,60 +84,21 @@ function serveUI(
   )
 }
 
-const STATIC_ASSET_PREFIXES = [
-  "_assets/",
-  "assets/",
-  "fonts/",
-  "i18n/",
-  "icons/",
-  "math/",
-  "plugins/",
-  "snippets/",
-  "sounds/",
-  "spell/",
-] as const
-
+const STATIC_ASSET_PREFIXES = ["assets/", "_assets/", "fonts/", "icons/", "i18n/", "sounds/"]
 const STATIC_ASSET_FILES = new Set([
+  "favicon.ico",
+  "mark.svg",
+  "manifest.webmanifest",
+  "sw.js",
   "LICENSE",
   "THIRD_PARTY_NOTICES.md",
-  "app.js",
-  "app_bg.wasm",
-  "boot.js",
-  "chunk-loader.js",
-  "highlights.wasm",
-  "manifest.webmanifest",
-  "mermaid.wasm",
-  "spell.wasm",
-  "split-manifest.json",
-  "sw.js",
-  "terminal.wasm",
-  "themes.json",
-  "warm.js",
 ])
 
-const SPLIT_CHUNK_WASM = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$/
-
 function isStaticAssetPath(key: string) {
-  return (
-    STATIC_ASSET_FILES.has(key) ||
-    SPLIT_CHUNK_WASM.test(key) ||
-    STATIC_ASSET_PREFIXES.some((prefix) => key.startsWith(prefix))
-  )
+  return STATIC_ASSET_FILES.has(key) || STATIC_ASSET_PREFIXES.some((prefix) => key.startsWith(prefix))
 }
 
-function contentType(name: string) {
-  if (name.endsWith(".svg.body")) return "image/svg+xml; charset=utf-8"
-  if (name.endsWith(".dic") || name.endsWith(".aff")) return "text/plain; charset=utf-8"
-  if (name.endsWith(".psbcpack")) return "application/octet-stream"
-  return FSUtil.mimeType(name)
-}
-
-function etagFor(
-  cache: Map<string, string> | undefined,
-  name: string,
-  file: string | Uint8Array,
-  brotli: boolean,
-) {
+function etagFor(cache: Map<string, string> | undefined, name: string, file: string | Uint8Array, brotli: boolean) {
   const cacheKey = `${name}\0${brotli ? "br" : "raw"}`
   const cached = cache?.get(cacheKey)
   if (cached !== undefined) return cached
@@ -173,12 +134,11 @@ function isRouteNotFound(error: unknown) {
   return error instanceof HttpServerError.HttpServerError && error.reason._tag === "RouteNotFound"
 }
 
-// Rune Web compiles Wasm (`'wasm-unsafe-eval'`) and runs warming / QR workers from blob: URLs (`worker-src 'self' blob:`).
 // Artifact previews render HTML and PDF files from blob: URLs; without frame-src and object-src they fall back to
 // default-src 'self' and are blocked. On password-protected servers media elements cannot carry the Authorization
 // header, so video and audio load through the authenticated API into blob: URLs and need media-src blob:.
 function csp(hash = "") {
-  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${hash ? ` 'sha256-${hash}'` : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src * data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:`
+  return `default-src 'self'; script-src 'self'${hash ? ` 'sha256-${hash}'` : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src * data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:`
 }
 
 function cspForHtml(body: string) {

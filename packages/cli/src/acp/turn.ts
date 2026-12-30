@@ -529,7 +529,7 @@ export const make = Effect.fnUntraced(function* (input: {
           sessionUpdate: "usage_update",
           used,
           size: model.limit.context,
-          // Subagents record their spend on their own sessions; the session's cost includes them, as the TUI's does.
+          // Include the spend subagents record on their own sessions.
           cost: { amount: info.cost + subagents, currency: "USD" },
         },
       })

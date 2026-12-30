@@ -89,8 +89,11 @@ export interface Interface {
   }) => Effect.Effect<Info>
   /** Selects a stored credential for its integration. */
   readonly activate: (id: ID) => Effect.Effect<void>
-  /** Updates the label or secret value of a stored credential. */
-  readonly update: (id: ID, updates: Partial<Pick<Info, "label" | "value">>) => Effect.Effect<void>
+  /** Set notify when a secret or metadata edit also changes the visible catalog. Routine renewals stay silent. */
+  readonly update: (
+    id: ID,
+    updates: Partial<Pick<Info, "label" | "value">> & { notify?: boolean },
+  ) => Effect.Effect<void>
   /** Removes a stored credential. */
   readonly remove: (id: ID) => Effect.Effect<void>
 }
@@ -319,7 +322,7 @@ const layer = Layer.effect(
           valueChanged: updates.value !== undefined,
           labelChanged: updates.label !== undefined && updates.label !== credential.label,
         })
-        if (updates.label !== undefined && updates.label !== credential.label)
+        if (updates.notify || (updates.label !== undefined && updates.label !== credential.label))
           yield* bus.publish(
             Event.Updated,
             { integrationID: credential.integrationID, credentialID: id },

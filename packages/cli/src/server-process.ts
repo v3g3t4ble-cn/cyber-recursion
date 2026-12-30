@@ -24,6 +24,7 @@ export type Mode = "default" | "service" | "stdio"
 
 export type Options = {
   readonly mode: Mode
+  readonly localNoAuth?: boolean
   readonly hostname?: string
   readonly port?: number
   readonly cors?: readonly string[]
@@ -84,6 +85,10 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
         yield* RetainedImage.retain(global.cache, "service")
       const { start } = yield* Effect.promise(() => import("@opencode/server/process"))
       const environmentPassword = yield* Env.password
+      if (options.localNoAuth && (!foreground || environmentPassword))
+        return yield* Effect.fail(
+          new Error("--local-no-auth requires a foreground preview with no configured password"),
+        )
       // Keep the lease credential out of the environment inherited by tools.
       if (options.mode === "stdio") {
         delete process.env.OPENCODE_PASSWORD
@@ -109,16 +114,12 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           hostname,
           port,
           cors: options.cors ?? config.cors,
-          password,
+          localNoAuth: options.localNoAuth,
+          password: options.localNoAuth ? undefined : password,
           pty: { handoff },
           simulation: truthy(process.env.OPENCODE_SIMULATE),
           database: {
             path: databasePath(global.data),
-          },
-          models: {
-            url: process.env.OPENCODE_MODELS_URL,
-            file: process.env.OPENCODE_MODELS_PATH,
-            fetch: !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
           },
           config: {
             directory: process.env.OPENCODE_CONFIG_DIR,
@@ -235,7 +236,9 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
       }
       const url = HttpServer.formatAddress(server.address)
       console.log(options.mode === "stdio" ? JSON.stringify({ url }) : `server listening on ${url}`)
-      if (foreground && !environmentPassword) console.log(`server password ${password}`)
+      if (options.localNoAuth)
+        console.warn("Local preview has no password. Other processes on this device can access it.")
+      if (foreground && !environmentPassword && !options.localNoAuth) console.log(`server password ${password}`)
       return yield* options.mode === "service"
         ? server.shutdown
         : options.mode === "stdio"

@@ -7,12 +7,12 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use super::updater::Check;
 use opencode_api::transport::{fetch, http_client};
 use opencode_local::lock;
 use opencode_local::paths::Paths;
 use opencode_service::delegate;
 use opencode_service::ts_command::TsCommand;
-use opencode_tui::features::update_notification::{Check, ClientNotice, Kind};
 use opencode_util::error::{self, Context as _};
 use opencode_util::hash::Sha256;
 use opencode_util::temp::TempDir;
@@ -30,7 +30,7 @@ use version::Version;
 
 /// The target this binary was built for, and so the archive it updates from.
 const TARGET: &str = env!("OPENCODE_NATIVE_TARGET");
-/// The targets each release has an archive for (`release-cli-rs.yml`).
+/// The targets each release has an archive for.
 const TARGETS: [&str; 8] = [
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-gnu",
@@ -55,13 +55,10 @@ pub fn run(_context: &Context, args: &UpgradeArgs) -> error::Result<()> {
             let name = crate::help::name();
             let line = match status {
                 None => format!("{name} {VERSION} is up to date\n"),
-                Some(Check::Notice(ClientNotice { kind: Kind::Available, version })) => {
+                Some(Check::Available(version)) => {
                     format!(
                         "{name} {version} is available (this is {VERSION}); `{name} upgrade {version}` installs it\n"
                     )
-                }
-                Some(Check::Notice(ClientNotice { kind: Kind::Installed, version })) => {
-                    format!("{name} {version} is already installed; restart {name} to use it\n")
                 }
                 Some(Check::Unavailable(message)) => format!("{message}\n"),
             };

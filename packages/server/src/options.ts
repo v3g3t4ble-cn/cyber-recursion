@@ -20,6 +20,7 @@ export const AppOptions = Schema.Struct({
       persist: Schema.optional(Schema.Boolean),
     }),
   ),
+  /** @deprecated Ignored. The workbench uses saved model API connections only. */
   models: Schema.optional(ModelsDev.Options),
   /**
    * Replaces `globalThis.fetch` for OpenCode's own HTTP requests: OpenCode Console config, model requests, web fetch

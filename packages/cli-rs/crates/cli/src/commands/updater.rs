@@ -1,35 +1,23 @@
-//! In-TUI update source and unified `upgrade --check` helper, mirroring `packages/cli/src/services/updater.ts`.
-
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::process::{Output, Stdio};
-use std::rc::{Rc, Weak};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
-
-use opencode_api::transport::{fetch, http_client};
-use opencode_local::paths::Paths;
-use opencode_tui::Tui;
-use opencode_tui::features::update_notification::{self, Check, ClientNotice, Kind, Source};
-use opencode_util::path::{Flavor, realpath};
-use opencode_util::{bundle, lock};
-use opentui::app::AppProxy;
-use opentui::input::strip_ansi_sequences;
-use serde::Deserialize;
-use serde_json::Value;
-use tokio::process::Command;
-use tokio::runtime::Handle;
-use tokio::sync::Semaphore;
-use tokio::task::JoinHandle;
-
 use super::upgrade::version::Version;
 use crate::help::{ARTIFACT, CHANNEL, VERSION};
+use opencode_api::transport::{fetch, http_client};
+use opencode_local::paths::Paths;
+use opencode_util::bundle;
+use opencode_util::path::{Flavor, realpath};
+use serde::Deserialize;
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use std::process::{Output, Stdio};
+use std::time::Duration;
+use tokio::process::Command;
+
+pub enum Check {
+    Available(String),
+    Unavailable(String),
+}
 
 const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 const WINGET_TIMEOUT: Duration = Duration::from_secs(60);
-const POLL_INTERVAL: Duration = Duration::from_secs(600);
 const WINGET_PACKAGE: &str = "Anomaly.OpenCode";
 const WINGET_ARGS: &[&str] = &[
     "search",
@@ -46,40 +34,6 @@ const SOURCE_MSG: &str =
 const PREVIEW_MSG: &str = "Run `opencode-native upgrade` to update this preview build.";
 const UNKNOWN_MSG: &str =
     "Could not detect the installation method. Update with your package manager or download the latest release.";
-
-type InstallingCb = Rc<dyn Fn(String)>;
-type CheckDone = Box<dyn FnOnce(Result<Option<Check>, String>)>;
-type ApplyDone = Box<dyn FnOnce(Result<(), String>)>;
-
-struct UiState {
-    tui: Weak<Tui>,
-    installing: Vec<(u64, InstallingCb)>,
-    checks: HashMap<u64, CheckDone>,
-    applies: HashMap<u64, ApplyDone>,
-}
-
-thread_local! {
-    static UI: RefCell<HashMap<u64, UiState>> = RefCell::new(HashMap::new());
-}
-
-struct Shared {
-    paths: Paths,
-    gate: Semaphore,
-    state: Mutex<State>,
-}
-
-struct State {
-    installing: Option<String>,
-    installed_version: String,
-    last_notice: Option<(Kind, String)>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Policy {
-    Disable,
-    Notify,
-    Auto,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InstallKind {
@@ -118,203 +72,7 @@ struct FormulaVersions {
     stable: Option<String>,
 }
 
-struct ClearInstalling(Arc<Shared>);
-
-impl Drop for ClearInstalling {
-    fn drop(&mut self) {
-        lock(&self.0.state).installing = None;
-    }
-}
-
-struct Updater {
-    id: u64,
-    remote: bool,
-    runtime: Handle,
-    proxy: AppProxy,
-    shared: Arc<Shared>,
-    next_call: Cell<u64>,
-    poller: Option<JoinHandle<()>>,
-}
-
-impl Drop for Updater {
-    fn drop(&mut self) {
-        if let Some(poller) = &self.poller {
-            poller.abort();
-        }
-        UI.with(|ui| ui.borrow_mut().remove(&self.id));
-    }
-}
-
-impl Updater {
-    fn alloc_call(&self) -> u64 {
-        let id = self.next_call.get();
-        self.next_call.set(id + 1);
-        id
-    }
-}
-
-/// Starts the TUI update source and (for non-local unified installs) its 10-minute background poller.
-pub fn start(tui: &Rc<Tui>, paths: Paths, remote: bool) -> Rc<dyn Source> {
-    static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    let runtime = tui.app.runtime().clone();
-    let proxy = tui.app.proxy();
-    UI.with(|ui| {
-        ui.borrow_mut().insert(
-            id,
-            UiState { tui: tui.weak(), installing: Vec::new(), checks: HashMap::new(), applies: HashMap::new() },
-        );
-    });
-    let shared = Arc::new(Shared {
-        paths,
-        gate: Semaphore::new(1),
-        state: Mutex::new(State { installing: None, installed_version: VERSION.to_owned(), last_notice: None }),
-    });
-    let poller = (VERSION != "local" && CHANNEL != "local" && bundle::unified_server().is_some()).then(|| {
-        let (shared, proxy) = (shared.clone(), proxy.clone());
-        runtime.spawn(async move {
-            let mut interval = tokio::time::interval(POLL_INTERVAL);
-            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-            loop {
-                interval.tick().await;
-                poll_once(&shared, &proxy, id).await;
-            }
-        })
-    });
-    Rc::new(Updater { id, remote, runtime, proxy, shared, next_call: Cell::new(1), poller })
-}
-
-/// Runs a single update check for `opencode upgrade --check` in unified installs.
 pub async fn check_once(paths: &Paths) -> Result<Option<Check>, String> {
-    check_inner(paths, VERSION).await
-}
-
-impl Source for Updater {
-    fn remote(&self) -> bool {
-        self.remote
-    }
-
-    fn check(&self, installing: Box<dyn Fn(String)>, done: CheckDone) {
-        let installing: InstallingCb = Rc::from(installing);
-        if let Some(version) = lock(&self.shared.state).installing.clone() {
-            installing(version);
-        }
-        let call = self.alloc_call();
-        UI.with(|ui| {
-            if let Some(state) = ui.borrow_mut().get_mut(&self.id) {
-                state.installing.push((call, installing));
-                state.checks.insert(call, done);
-            }
-        });
-        let (shared, proxy, id) = (self.shared.clone(), self.proxy.clone(), self.id);
-        self.runtime.spawn(async move {
-            let Ok(_permit) = shared.gate.acquire().await else { return };
-            let installed = lock(&shared.state).installed_version.clone();
-            let result = check_inner(&shared.paths, &installed).await;
-            let _ = proxy.post(move |_| {
-                let done = UI.with(|ui| {
-                    let mut map = ui.borrow_mut();
-                    let state = map.get_mut(&id)?;
-                    state.installing.retain(|(entry, _)| *entry != call);
-                    state.checks.remove(&call)
-                });
-                if let Some(done) = done {
-                    done(result);
-                }
-            });
-        });
-    }
-
-    fn apply(&self, version: &str, done: ApplyDone) {
-        let call = self.alloc_call();
-        UI.with(|ui| {
-            if let Some(state) = ui.borrow_mut().get_mut(&self.id) {
-                state.applies.insert(call, done);
-            }
-        });
-        let (shared, proxy, id, version) = (self.shared.clone(), self.proxy.clone(), self.id, version.to_owned());
-        self.runtime.spawn(async move {
-            let Ok(_permit) = shared.gate.acquire().await else { return };
-            let result = match bundle::unified_server() {
-                Some(sibling) => apply_version(&shared, &sibling, &version).await,
-                None => Err(UNKNOWN_MSG.to_owned()),
-            };
-            let _ = proxy.post(move |_| {
-                let done = UI.with(|ui| ui.borrow_mut().get_mut(&id).and_then(|state| state.applies.remove(&call)));
-                if let Some(done) = done {
-                    done(result);
-                }
-            });
-        });
-    }
-}
-
-async fn poll_once(shared: &Arc<Shared>, proxy: &AppProxy, id: u64) {
-    let Ok(_permit) = shared.gate.acquire().await else { return };
-    if autoupdate_disabled() {
-        return;
-    }
-    let policy = read_policy(&shared.paths.config);
-    if policy == Policy::Disable {
-        return;
-    }
-    let Availability::Ready { kind, sibling } = resolve_availability(&shared.paths.home) else { return };
-    let current = lock(&shared.state).installed_version.clone();
-    let release = match fetch_latest(kind).await {
-        Ok(release) => release,
-        Err(error) => {
-            log::warn!("update check failed: {error}");
-            return;
-        }
-    };
-    if !has_update(&current, &release.version) {
-        return;
-    }
-    let notice = match policy {
-        Policy::Disable => return,
-        Policy::Notify => ClientNotice { kind: Kind::Available, version: release.version },
-        Policy::Auto => {
-            if matches!(kind, InstallKind::Managed { .. }) {
-                log::warn!("update skipped: installation is managed externally");
-                return;
-            }
-            lock(&shared.state).installing = Some(release.version.clone());
-            let _clear = ClearInstalling(shared.clone());
-            let installing_version = release.version.clone();
-            let _ = proxy.post(move |_| {
-                let listeners: Vec<InstallingCb> = UI.with(|ui| {
-                    ui.borrow()
-                        .get(&id)
-                        .map_or_else(Vec::new, |s| s.installing.iter().map(|(_, cb)| cb.clone()).collect())
-                });
-                for cb in listeners {
-                    cb(installing_version.clone());
-                }
-            });
-            if let Err(error) = apply_version(shared, &sibling, &release.version).await {
-                log::warn!("automatic update failed: {error}");
-                return;
-            }
-            ClientNotice { kind: Kind::Installed, version: release.version }
-        }
-    };
-    let key = (notice.kind, notice.version.clone());
-    {
-        let mut state = lock(&shared.state);
-        if state.last_notice.as_ref() == Some(&key) {
-            return;
-        }
-        state.last_notice = Some(key);
-    }
-    let _ = proxy.post(move |_| {
-        let tui = UI.with(|ui| ui.borrow().get(&id).and_then(|state| state.tui.upgrade()));
-        if let Some(tui) = tui {
-            update_notification::client_notice(&tui, notice);
-        }
-    });
-}
-
-async fn check_inner(paths: &Paths, installed: &str) -> Result<Option<Check>, String> {
     let kind = match resolve_availability(&paths.home) {
         Availability::Ready { kind, .. } => kind,
         Availability::Unavailable(message) => return Ok(Some(Check::Unavailable(message.to_owned()))),
@@ -331,32 +89,7 @@ async fn check_inner(paths: &Paths, installed: &str) -> Result<Option<Check>, St
             format!("OpenCode is managed by {name}. Update it with {command}{}@{}", release.package, release.version);
         return Ok(Some(Check::Unavailable(message)));
     }
-    if !has_update(installed, &release.version) {
-        return Ok(has_update(VERSION, installed)
-            .then(|| Check::Notice(ClientNotice { kind: Kind::Installed, version: installed.to_owned() })));
-    }
-    Ok(Some(Check::Notice(ClientNotice { kind: Kind::Available, version: release.version })))
-}
-
-async fn apply_version(shared: &Shared, sibling: &Path, version: &str) -> Result<(), String> {
-    if parse_release(version).is_none() {
-        return Err(format!("Invalid version: {version}"));
-    }
-    let output = Command::new(sibling)
-        .args(["upgrade", version])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .env("NO_COLOR", "1")
-        .kill_on_drop(true)
-        .output()
-        .await
-        .map_err(|error| format!("Failed to start {}: {error}", sibling.display()))?;
-    if output.status.success() {
-        lock(&shared.state).installed_version = version.to_owned();
-        return Ok(());
-    }
-    Err(result_detail(&output))
+    Ok(has_update(VERSION, &release.version).then_some(Check::Available(release.version)))
 }
 
 fn resolve_availability(home: &Path) -> Availability {
@@ -527,38 +260,6 @@ fn parse_winget_version(stdout: &str) -> Option<String> {
     })
 }
 
-fn autoupdate_disabled() -> bool {
-    std::env::var("OPENCODE_DISABLE_AUTOUPDATE").is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
-}
-
-fn read_policy(config_dir: &Path) -> Policy {
-    ["config.json", "opencode.json", "opencode.jsonc"]
-        .into_iter()
-        .filter_map(|name| std::fs::read_to_string(config_dir.join(name)).ok())
-        .filter_map(|text| decode_policy(&text))
-        .next_back()
-        .unwrap_or(Policy::Notify)
-}
-
-fn decode_policy(text: &str) -> Option<Policy> {
-    let value = opencode_local::jsonc::parse(text)?;
-    let object = value.as_object()?;
-    if let Some(update) = object.get("update") {
-        return match update.as_str()? {
-            "disable" => Some(Policy::Disable),
-            "notify" => Some(Policy::Notify),
-            "auto" => Some(Policy::Auto),
-            _ => None,
-        };
-    }
-    match object.get("autoupdate")? {
-        Value::Bool(false) => Some(Policy::Disable),
-        Value::Bool(true) => Some(Policy::Auto),
-        Value::String(value) if value == "notify" => Some(Policy::Notify),
-        _ => None,
-    }
-}
-
 fn sanitize_channel(channel: &str) -> String {
     channel
         .chars()
@@ -594,7 +295,7 @@ fn result_detail(output: &Output) -> String {
 }
 
 fn concise_detail(input: &str) -> Option<String> {
-    let stripped = strip_ansi_sequences(input).replace('\r', "\n");
+    let stripped = opencode_cli::terminal_text(input).replace('\r', "\n");
     let lines: Vec<&str> =
         stripped.trim().split('\n').map(str::trim_end).filter(|line| !line.trim().is_empty()).collect();
     if lines.is_empty() {
@@ -670,18 +371,7 @@ mod tests {
     }
 
     #[test]
-    fn decodes_policy_channel_and_semver() {
-        for (text, expected) in [
-            (r#"{ "update": "auto" }"#, Some(Policy::Auto)),
-            (r#"{ "update": "disable", "autoupdate": true }"#, Some(Policy::Disable)),
-            (r#"{ "update": "bogus", "autoupdate": true }"#, None),
-            (r#"{ "autoupdate": false }"#, Some(Policy::Disable)),
-            (r#"{ "autoupdate": "notify" }"#, Some(Policy::Notify)),
-            (r#"{ /* comment */ "autoupdate": true, }"#, Some(Policy::Auto)),
-            (r#"{}"#, None),
-        ] {
-            assert_eq!(decode_policy(text), expected, "{text}");
-        }
+    fn decodes_channel_and_semver() {
         assert_eq!(sanitize_channel("latest"), "latest");
         assert_eq!(sanitize_channel("feat/a b:c😀"), "feat-a-b-c--");
         assert!(!has_update("2.0.0", "2.0.0+abc"));

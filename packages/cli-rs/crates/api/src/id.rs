@@ -82,8 +82,7 @@ mod tests {
     /// One test owns the global counter so parallel calls cannot interleave with the recorded sequence.
     #[test]
     fn matches_the_typescript_identifier_oracle() {
-        let cases: Vec<Case> =
-            serde_json::from_str(include_str!("../../../parity/fixtures/F.3/identifier.json")).unwrap();
+        let cases: Vec<Case> = serde_json::from_str(include_str!("../tests/identifier.json")).unwrap();
         assert!(!cases.is_empty());
         for case in cases {
             for _ in 1..case.repeat {

@@ -2023,6 +2023,46 @@ export interface ExperimentalMcpApi<E = never> {
   readonly client: { readonly token: ExperimentalMcpClientTokenOperation<E> }
 }
 
+export type ExperimentalCredentialModelListOutput = ReadonlyArray<{
+  readonly baseURL: string
+  readonly format: "openai" | "responses" | "anthropic" | "gemini"
+  readonly models: ReadonlyArray<string>
+  readonly credentialID: Credential.ID
+  readonly providerID: Integration.ID
+  readonly name: string
+}>
+export type ExperimentalCredentialModelListOperation<E = never> = () => Effect.Effect<
+  ExperimentalCredentialModelListOutput,
+  E
+>
+
+export type ExperimentalCredentialModelSaveInput = {
+  readonly baseURL: string
+  readonly format: "openai" | "responses" | "anthropic" | "gemini"
+  readonly models: ReadonlyArray<string>
+  readonly credentialID?: Credential.ID | undefined
+  readonly name?: string | undefined
+  readonly apiKey?: string | undefined
+}
+export type ExperimentalCredentialModelSaveOutput = {
+  readonly baseURL: string
+  readonly format: "openai" | "responses" | "anthropic" | "gemini"
+  readonly models: ReadonlyArray<string>
+  readonly credentialID: Credential.ID
+  readonly providerID: Integration.ID
+  readonly name: string
+}
+export type ExperimentalCredentialModelSaveOperation<E = never> = (
+  input: ExperimentalCredentialModelSaveInput,
+) => Effect.Effect<ExperimentalCredentialModelSaveOutput, E>
+
+export interface ExperimentalCredentialApi<E = never> {
+  readonly model: {
+    readonly list: ExperimentalCredentialModelListOperation<E>
+    readonly save: ExperimentalCredentialModelSaveOperation<E>
+  }
+}
+
 export type CredentialListOutput = ReadonlyArray<Credential.Entry>
 export type CredentialListOperation<E = never> = () => Effect.Effect<CredentialListOutput, E>
 
@@ -2062,6 +2102,24 @@ export interface CredentialApi<E = never> {
   readonly update: CredentialUpdateOperation<E>
   readonly activate: CredentialActivateOperation<E>
   readonly remove: CredentialRemoveOperation<E>
+}
+
+export type ExperimentalProjectOverviewOutput = ReadonlyArray<{
+  readonly project: Project.Info
+  readonly managed: boolean
+  readonly tasks: number
+}>
+export type ExperimentalProjectOverviewOperation<E = never> = () => Effect.Effect<ExperimentalProjectOverviewOutput, E>
+
+export type ExperimentalProjectCreateInput = { readonly name: string }
+export type ExperimentalProjectCreateOutput = Project.Info
+export type ExperimentalProjectCreateOperation<E = never> = (
+  input: ExperimentalProjectCreateInput,
+) => Effect.Effect<ExperimentalProjectCreateOutput, E>
+
+export interface ExperimentalProjectApi<E = never> {
+  readonly overview: ExperimentalProjectOverviewOperation<E>
+  readonly create: ExperimentalProjectCreateOperation<E>
 }
 
 export type ProjectListInput = { readonly archived?: boolean | undefined }
@@ -3619,6 +3677,8 @@ export interface AppApi<E = never> {
     readonly voice: ExperimentalVoiceApi<E>
     readonly integration: ExperimentalIntegrationApi<E>
     readonly mcp: ExperimentalMcpApi<E>
+    readonly credential: ExperimentalCredentialApi<E>
+    readonly project: ExperimentalProjectApi<E>
     readonly file: ExperimentalFileApi<E>
     readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>

@@ -56,6 +56,7 @@ impl Fake {
 fn every_delegated_command_gets_the_arguments_as_typed() {
     let fake = Fake::new();
     let cases: &[&[&str]] = &[
+        &["--port", "0", "project"],
         &["uninstall", "--dry-run", "-f"],
         &["serve", "--port", "4096", "--cors", "a", "--cors", "b", "--service"],
         &["--log-level", "debug", "plugin", "list", "--builtin"],
@@ -85,83 +86,6 @@ fn the_child_keeps_the_process_stdio_and_exit_code() {
     assert_eq!(fake.read("pid").trim(), pid.to_string());
     // The pane's OSC 7577 token never reaches a child.
     assert_eq!(fake.read("env"), "print-logs=1 token=\n");
-}
-
-#[test]
-fn adding_a_tui_package_says_how_opencode_native_loads_it() {
-    let dir = opencode_util::temp::tempdir().unwrap();
-    let config = dir.path().join("config");
-    std::fs::create_dir_all(&config).unwrap();
-    let bin = dir.path().join("opencode");
-    write_script(
-        &bin,
-        r#"#!/bin/sh
-[ "$3" = "fail" ] && exit 4
-[ "$3" = "same" ] && exit 0
-printf '{ "plugins": ["old-tui@1.0.0", "%s"] }\n' "$3" > "$OPENCODE_CONFIG_DIR/cli.json"
-echo "TUI plugin \"$3\" installed and added to $OPENCODE_CONFIG_DIR/cli.json"
-"#,
-    );
-    let run = |package: &str, js: Option<&str>| {
-        std::fs::write(config.join("cli.json"), r#"{ "plugins": ["old-tui@1.0.0"] }"#).unwrap();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_opencode-native"));
-        command
-            .args(["plugin", "add", package])
-            .env("OPENCODE_TS_BIN", &bin)
-            .env("OPENCODE_CONFIG_DIR", &config)
-            .env("XDG_DATA_HOME", dir.path())
-            .env_remove("OPENCODE_PLUGIN_JS");
-        if let Some(js) = js {
-            command.env("OPENCODE_PLUGIN_JS", js);
-        }
-        command.output().unwrap()
-    };
-    let installed = "TUI plugin \"opencode-pulse-ticker@0.2.1\" installed";
-    // A build without the `ts` feature never loads it, whatever the variable says (ts-feature).
-    #[cfg(not(feature = "ts"))]
-    for js in [None, Some("1"), Some("0")] {
-        let output = run("opencode-pulse-ticker@0.2.1", js);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let mut lines = stdout.lines();
-        assert!(output.status.success() && lines.next().is_some_and(|line| line.starts_with(installed)), "{stdout}");
-        let warning = lines.next().unwrap_or_default();
-        assert!(
-            warning.starts_with(
-                "opencode-native will not load TUI plugin \"opencode-pulse-ticker@0.2.1\": this build has no \
-                 TypeScript plugin support"
-            ),
-            "{stdout}"
-        );
-        assert_eq!(lines.next(), None);
-    }
-    #[cfg(feature = "ts")]
-    for off in ["0", "false", "off"] {
-        let output = run("opencode-pulse-ticker@0.2.1", Some(off));
-        assert!(output.status.success(), "{output:?}");
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let mut lines = stdout.lines();
-        assert!(lines.next().is_some_and(|line| line.starts_with(installed)));
-        let warning = lines.next().unwrap_or_default();
-        assert!(
-            warning.starts_with(
-                "opencode-native loads TUI plugin \"opencode-pulse-ticker@0.2.1\" on its JS host, which \
-                 OPENCODE_PLUGIN_JS turns off: unset it"
-            ),
-            "{stdout}"
-        );
-        assert_eq!(lines.next(), None);
-    }
-    #[cfg(feature = "ts")]
-    for on in [None, Some("1")] {
-        let output = run("opencode-pulse-ticker@0.2.1", on);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(output.status.success() && stdout.lines().count() == 1 && stdout.starts_with(installed), "{stdout}");
-    }
-    let output = run("same", Some("0"));
-    assert!(output.status.success() && output.stdout.is_empty(), "{output:?}");
-    let output = run("fail", Some("0"));
-    assert_eq!(output.status.code(), Some(4));
-    assert!(output.stdout.is_empty(), "{output:?}");
 }
 
 #[test]

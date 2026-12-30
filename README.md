@@ -1,116 +1,81 @@
-<p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
-<p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
-</p>
+# Cyber Recursion · 网络递归
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+English · [简体中文](README.zh.md)
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+Cyber Recursion is a general-purpose agent workspace built on [OpenCode](https://github.com/anomalyco/opencode). The React and Ant Design X web client uses the TypeScript SDK to connect to the existing session, execution and permission services.
 
----
+## Run locally
 
-### Installation
+Install the Bun version specified in `package.json` or newer, then run the following commands from the repository root.
 
-```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
-
-# Package managers
-npm i -g @opencode/cli@latest      # or bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS and Linux (recommended, always up to date)
-brew install opencode              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # Any OS
-nix run github:anomalyco/opencode  # Nix
+```sh
+bun install
+bun run dev
 ```
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
+Open the URL printed in the terminal and enter the service password shown alongside it. If you set `OPENCODE_PASSWORD`, use that password instead. The server binds to loopback by default.
 
-### Desktop App (BETA)
+On a trusted personal device, run `bun run dev --local-no-auth` for a temporary preview without a login. This option requires `127.0.0.1`, no configured server password and no additional CORS origins. Other processes on the device can access the workbench. Omit the flag on the next start to restore password verification. Model API keys are unaffected.
 
-OpenCode is also available as a desktop application. Download it from [opencode.ai/download](https://opencode.ai/download).
+To choose a working directory and port, pass both to the same command.
 
-| Platform              | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
-
-```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
+```sh
+bun run dev /path/to/workspace --port 4096
 ```
 
-To build OpenCode (Rune) from source or try `dev` desktop builds, see [`packages/desktop`](./packages/desktop).
+## Create and switch projects
 
-#### Installation Directory
+Open **项目中心**, choose **新建项目**, enter a name and click **创建并进入**. ProjectManager creates a workspace under `<data directory>/projects/<UUID>` on the server. Projects with identical names get separate directories. Renaming a project changes only its display name. To use existing files in place, select **打开已有目录** and enter an absolute path on the server.
 
-The install script installs OpenCode to `$HOME/.opencode/bin`.
+Tasks and subagents share the project directory by default. Click the project name in the sidebar to switch projects. Running tasks keep their original directories. Server permissions still govern access outside each workspace.
 
-### Agents
+## Assign and review work
 
-OpenCode includes two built-in agents you can switch between with the `Tab` key.
+Open a project and choose **新建任务**. Enter a name, objective and optional acceptance criteria, then choose a model. The engineering agent plans, executes and verifies the work in one task, delegating to subagents as needed. Ask for a plan only to discuss options before implementation. Use project permissions to enforce read-only access.
 
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
+The workbench uses the project's default primary agent. The built-in engineering agent retains the `build` identifier. Existing Plan sessions keep their original permissions. Each task uses a server session. Existing sessions are accessible in the task list.
 
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
+Switch between list and board views. Open a task to inspect its execution log, background jobs, subtasks, artifacts and file changes. Snapshot comparisons cover the latest user instruction and its execution. **待我处理** collects approvals, forms, paused goals and work awaiting review. When you specify acceptance criteria, confirm the result after each successful execution or send follow-up instructions.
 
-Learn more about [agents](https://opencode.ai/docs/agents).
+## Continuous goals and schedules
 
-### Documentation
+Enable **持续推进目标** to have the model review progress and continue as needed. The server pauses after 50 continuations per stage, three consecutive stalls, a blocker or a server restart. Open the task inspector to see why it paused and resume. You can interrupt current work separately.
 
-For more info on how to configure OpenCode, [**head over to our docs**](https://opencode.ai/docs).
+Use **自动化** to schedule instructions for an ordinary task at fixed intervals, optionally with an end date. The delivery count tracks instructions sent to the session. Check the task for results. Instructions can arrive during execution. Pausing or deleting the schedule stops future deliveries. Interrupting or archiving a task leaves its schedule in place.
 
-### Contributing
+Closing a browser tab leaves admitted work with the running server. Keep the server process alive. Requests that require approval still wait for a decision. To opt into the existing private, session-tree and workspace memory tools, start with `OPENCODE_FLAGS=agent_memory bun run dev`.
 
-If you're interested in contributing to OpenCode, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
+## Connect a model
 
-### Building on OpenCode
+Open **模型配置** in the sidebar. Enter the API base URL including its version path, such as `https://api.openai.com/v1` or `https://generativelanguage.googleapis.com/v1beta`, enter an API key and choose OpenAI Chat Completions, OpenAI Responses, Anthropic Messages or Google Gemini.
 
-If you are working on a project that's related to OpenCode and is using "opencode" as part of its name, for example "opencode-dashboard" or "opencode-mobile", please add a note to your README to clarify that it is not built by the OpenCode team and is not affiliated with us in any way.
+Save the connection to discover models. If the gateway has no model listing endpoint, enter comma-separated model IDs under **高级设置** to replace discovery. Select a model and click **使用模型**. The browser remembers the selection per working directory.
 
----
+The web client, server and CLI use only saved model API connections. Built-in catalogs, environment variables, plugins and legacy `providers` entries no longer add providers. The list is empty until you add a connection. If an existing session's model is unavailable, choose a new model before sending.
 
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+The server stores the connection and key in its credential store and shares them across its working directories. Leave the key blank when editing to keep it. Changing the URL or format requires a fresh key and selecting a model again in existing sessions.
+
+## Develop and build
+
+For hot reload, run the backend and Vite in separate terminals.
+
+```sh
+bun run packages/cli/src/index.ts serve --port 4096
+bun run web:dev
+```
+
+Vite proxies `/api/` and `/auth/` to `http://127.0.0.1:4096`. Set `OPENCODE_WEB_SERVER` to use a different target.
+
+Run `bun run web:build` before compiling the CLI. The build embeds `packages/web/dist`. Set `OPENCODE_WEB_DIR` to supply a prebuilt bundle or pass `--skip-web-ui` for a headless CLI.
+
+## Command line
+
+The backend service and non-interactive commands remain available independently of the browser.
+
+```sh
+bun run packages/cli/src/index.ts --help
+bun run packages/cli/src/index.ts service status
+bun run packages/cli/src/index.ts run "Summarize the next steps for this week"
+```
+
+Existing OpenCode configuration, data directories and command names are retained. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [MIT license](LICENSE).

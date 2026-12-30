@@ -41,71 +41,6 @@ sha256() {
   fi
 }
 
-# Fetches a URL to a file and prints the HTTP status code, retrying transient network, 429, and 5xx errors.
-fetch_url() {
-  local url=$1 out=$2 attempt rc status delay
-  for attempt in 1 2 3; do
-    rc=0
-    status=$(curl -sS --connect-timeout 15 --max-time 30 -w '%{http_code}' "$url" -o "$out") || rc=$?
-    if [ "$rc" = 0 ] && { [ "$status" = 200 ] || [ "$status" = 404 ] || { [ "$status" -ge 400 ] && [ "$status" -lt 500 ] && [ "$status" != 429 ]; }; }; then
-      printf '%s' "$status"; return 0
-    fi
-    echo "::warning::Fetch attempt $attempt failed ($url: rc=$rc status=${status:-none})" >&2
-    if [ "$attempt" = 3 ]; then
-      [ "$rc" = 0 ] || die "Could not fetch $url"
-      printf '%s' "$status"; return 0
-    fi
-    delay=${OPENCODE_FEED_RETRY_DELAY:-$((attempt * 2))}
-    [ "$delay" = 0 ] || sleep "$delay"
-  done
-}
-
-# Validates the live desktop feed at <url> for <channel> and <target-version>, writes the body to <out>,
-# and prints 'empty', 'electron', or 'rune'. Fails closed on rollout-hidden 404 (unless explicitly opted in
-# for first-ever channel bootstrap), non-200 status, malformed JSON, wrong row identity, inactive rollout
-# fallback (.active == false), malformed revoked_versions, revoked target version, or malformed targets/history.
-read_desktop_feed() {
-  local url=$1 out=$2 expected_ch=$3 target_ver=$4 status
-  status=$(fetch_url "$url" "$out")
-  if [ "$status" = 404 ]; then
-    if [ "${OPENCODE_ALLOW_EMPTY_DESKTOP_FEED:-false}" = true ] || dry_run; then
-      printf 'empty'; return 0
-    fi
-    die "Live desktop feed $url returned HTTP 404 (may be rollout-hidden; set OPENCODE_ALLOW_EMPTY_DESKTOP_FEED=true only for first-ever channel bootstrap)"
-  fi
-  [ "$status" = 200 ] || die "Live desktop feed $url returned HTTP $status"
-  jq -e --arg ch "$expected_ch" '
-    type == "object" and (.version | type == "string") and (.metadata | type == "object")
-    and .channel == $ch and .name == "desktop" and .distribution == "opencode"
-  ' "$out" > /dev/null 2>&1 || die "Malformed or mismatched HTTP 200 JSON from live desktop feed $url (expected channel=$expected_ch, name=desktop, distribution=opencode)"
-  if jq -e '.active == false' "$out" > /dev/null 2>&1; then
-    die "Live desktop feed $url returned an inactive rollout fallback (.active == false, version=$(jq -r '.version // "unknown"' "$out")) on channel '$expected_ch'. Set the '$expected_ch' rollout duration to 0 hours (duration_hours=0) in https://opencode.ai/update/admin and retry."
-  fi
-  jq -e '.active == true' "$out" > /dev/null 2>&1 ||
-    die "Live desktop feed $url is missing authoritative .active == true state; refusing to proceed"
-  jq -e '
-    def slot_ok($o; $k): ($o | has($k) | not) or (($o[$k] | type == "array") and ($o[$k] | all(type == "string")));
-    slot_ok(.metadata; "revoked_versions") and slot_ok(.metadata; "revokedVersions") and slot_ok(.; "revoked_versions") and slot_ok(.; "revokedVersions")
-  ' "$out" > /dev/null || die "Malformed revoked_versions in live desktop feed $url"
-  if jq -e --arg v "$target_ver" '[(.metadata.revoked_versions // []), (.metadata.revokedVersions // []), (.revoked_versions // []), (.revokedVersions // [])] | add | index($v) != null' "$out" > /dev/null; then
-    die "Refusing to build/publish revoked desktop version $target_ver"
-  fi
-  if jq -e '.metadata | has("targets")' "$out" > /dev/null; then
-    jq -e '
-      def obj_map: type == "object" and all(.[]; type == "object");
-      (.metadata.targets | obj_map)
-      and ((.metadata | has("history") | not)
-           or ((.metadata.history | type == "array")
-               and all(.metadata.history[]; type == "object" and (.version | type == "string") and (.targets | obj_map))))
-    ' "$out" > /dev/null || die "Malformed metadata.targets or metadata.history in live desktop feed $url"
-    printf 'rune'
-  else
-    jq -e '(.metadata.files | type == "object") and (.metadata.manifests | type == "object")' "$out" > /dev/null ||
-      die "Unexpected HTTP 200 envelope from live desktop feed $url (missing metadata.targets and not a valid legacy Electron feed)"
-    printf 'electron'
-  fi
-}
-
 # Windows runners pass D:\a\_temp style paths; Git Bash tools want /d/a/_temp.
 posix() {
   if command -v cygpath > /dev/null; then cygpath -u "$1"; else printf '%s' "$1"; fi
@@ -284,7 +219,7 @@ r2_credentials() {
 }
 
 # Registers one artifact with the update server: publish_update <name> <distribution> <metadata json | @metadata-file>.
-# Uses temp files + curl --data-binary @file so large desktop manifests (>128 KiB with history) never hit Linux MAX_ARG_STRLEN.
+# Uses temp files + curl --data-binary @file so large manifests (>128 KiB) never hit Linux MAX_ARG_STRLEN.
 publish_update() {
   local body_file status token attempt
   body_file=$(mktemp)

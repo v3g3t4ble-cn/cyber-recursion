@@ -24,7 +24,6 @@ import { ConfigIdentityPlugin } from "../config/plugin/identity.js"
 import { ConfigInstructionPlugin } from "../config/plugin/instruction.js"
 import { ConfigMcpPlugin } from "../config/plugin/mcp.js"
 import { ConfigObservers } from "../config/plugin/observers.js"
-import { ConfigProviderPlugin } from "../config/plugin/provider.js"
 import { ConfigPolicyPlugin } from "../config/plugin/policy.js"
 import { ConfigReferencePlugin } from "../config/plugin/reference.js"
 import { ConfigSessionSearchPlugin } from "../config/plugin/session-search.js"
@@ -123,12 +122,9 @@ import { ForkNoticePlugin } from "./fork-notice.js"
 import { HomeMemoryPlugin } from "./home-memory.js"
 import { PlanPlugin } from "./plan.js"
 import { GoalPlugin } from "./goal.js"
-import { ModelsDevPlugin } from "./models-dev.js"
 import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
-import { ProviderPlugins } from "./provider.js"
 import { ProviderRefresh } from "./provider/refresh.js"
-import { GatewayDiscoveryPlugin } from "./provider/discovery.js"
-import { DynamicProviderPlugin } from "./provider/dynamic.js"
+import { ModelApiPlugin } from "./provider/api.js"
 import { OpencodePlugin } from "./provider/opencode.js"
 import { ClaudeWebSearch } from "./provider/claude-agent/claude/websearch.js"
 import { WebSearchPlugins } from "./websearch/index.js"
@@ -242,8 +238,8 @@ const pre = [
   GoalPlugin.Plugin,
   SkillPlugin.Plugin,
   VcsHgPlugin.Plugin,
-  ModelsDevPlugin,
-  ...ProviderPlugins,
+  // Console still supplies organization policy, instructions and skills.
+  OpencodePlugin,
   ...WebSearchPlugins,
   PatchTool.Plugin,
   ...OptimizePlugin.Plugins,
@@ -300,18 +296,17 @@ const post = [
   ConfigObservers.snapshot,
   ConfigObservers.toolOutput,
   ConfigIdentityPlugin.Plugin,
-  ConfigProviderPlugin.Plugin,
-  // After config's plugin, so the providers it discovers for already carry their configured settings and headers.
-  GatewayDiscoveryPlugin,
-  // Run the dynamic npm SDK loader after SDK, instance, and external plugins register their `sdk` hooks.
-  DynamicProviderPlugin,
+  ModelApiPlugin,
   ConfigObservers.websearch,
   ConfigPolicyPlugin.Plugin,
 ] as const satisfies readonly InternalPlugin[]
 
-// Repository config must not switch off policy enforcement or the Console connection that delivers
-// organization statements, so plugin remove operations skip these IDs.
-export const guarded: ReadonlySet<string> = new Set([OpencodePlugin.id, ConfigPolicyPlugin.Plugin.id])
+// Repository config cannot disable the API-only catalog or the organization policies that constrain it.
+export const guarded: ReadonlySet<string> = new Set([
+  OpencodePlugin.id,
+  ModelApiPlugin.id,
+  ConfigPolicyPlugin.Plugin.id,
+])
 
 export const list = Effect.fn("PluginInternal.list")(function* () {
   // Capture only services; activation supplies the child Scope and batching context.

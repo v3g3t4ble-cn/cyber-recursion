@@ -18,6 +18,7 @@ import { EnvironmentHost } from "./environment/host.js"
 import { Location } from "./location.js"
 import { AbsolutePath } from "./schema.js"
 import { ConfigVariable } from "./config/variable.js"
+import { ConfigModelApi } from "./config/model-api.js"
 import { ConfigNormalize } from "./config/normalize.js"
 import { ConfigDiscovery } from "./config/discovery.js"
 import { ConfigWatch } from "./config/watch.js"
@@ -429,6 +430,14 @@ export const layer = (options?: Options) =>
             ),
           ),
         )
+        const connections = yield* Effect.filter(ConfigModelApi.list(yield* credentials.all()), (item) =>
+          supplies(lockdown, item.providerID, {
+            type: "credential",
+            id: item.credentialID,
+            label: item.name,
+            method: "key",
+          }),
+        )
         const below = [
           ...managedPolicies,
           ...integrated.map((result) => result.document),
@@ -438,7 +447,11 @@ export const layer = (options?: Options) =>
           ...direct,
           ...projectSupplementary,
         ]
-        const above = [...content, ...managedSettings]
+        const above = [
+          ...content,
+          ...(connections.length ? [ConfigModelApi.document(connections)] : []),
+          ...managedSettings,
+        ]
         // Config can't read the Flag service, which reads Config, so it resolves project_overlay from everything but
         // the overlay itself.
         const overlay = FlagResolve.resolve({ entries: [...below, ...above], channel: app.channel, overrides })
@@ -530,6 +543,11 @@ export const layer = (options?: Options) =>
         Stream.runForEach(() =>
           reload().pipe(Effect.catchCause((cause) => Effect.logError("failed to reload config", { cause }))),
         ),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+      yield* bus.subscribe([Credential.Event.Updated, Credential.Event.Switched]).pipe(
+        Stream.filter((event) => ConfigModelApi.owns(event.data.integrationID)),
+        Stream.runForEach(() => requestReload),
         Effect.forkScoped({ startImmediately: true }),
       )
       yield* bus.subscribe(Credential.Event.Switched).pipe(

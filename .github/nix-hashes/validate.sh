@@ -21,23 +21,10 @@ jq -e --argjson systems "$SYSTEMS" '
     type == "string" and test("\\Asha256-[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=\\z");
   def sys_hashes:
     type == "object" and keys == $systems and all(.[]; sri);
-  def cargo_git_key:
-    type == "string"
-    and test("\\Ahttps://[A-Za-z0-9.-]+(/[A-Za-z0-9_.-]+)+#[0-9a-f]{40}\\z")
-    and (contains(".git#") | not)
-    and (contains("..") | not);
 
   type == "object"
-  and keys == ["desktop", "nodeModules"]
+  and keys == ["nodeModules"]
   and (.nodeModules | sys_hashes)
-  and (.desktop | type == "object")
-  and (.desktop | keys == ["cargoGit", "ghosttyVtTarball", "ghosttyVtZigCache", "zig"])
-  and (.desktop.ghosttyVtTarball | sri)
-  and (.desktop.ghosttyVtZigCache | sri)
-  and (.desktop.zig | sys_hashes)
-  and (.desktop.cargoGit | type == "object")
-  and (.desktop.cargoGit | length >= 1 and length <= 16)
-  and (.desktop.cargoGit | to_entries | all(.[]; (.key | cargo_git_key) and (.value | sri)))
 ' "$file" > /dev/null || fail "invalid nix/hashes.json schema"
 # The canonical form rules out duplicate keys and anything else jq would drop on parse.
 jq -S . "$file" | cmp -s - "$file" || fail "not formatted as jq -S . prints it"

@@ -128,8 +128,7 @@ async function waitForRegistration() {
   throw new Error("Compiled service did not publish registration")
 }
 
-// Reads the Rune Web UI from the binary's embedded archive: the HTML shell, entry module script (boot.js),
-// wasm-bindgen JS glue (app.js), and Wasm binary (app_bg.wasm), checking ETag revalidation and MIME types.
+// Resolve the hashed entry from the embedded HTML and exercise it without API credentials.
 async function verifyWebUi(url: string) {
   const shell = await fetch(url, { signal: AbortSignal.timeout(5_000) })
   const html = await shell.text()
@@ -155,26 +154,15 @@ async function verifyWebUi(url: string) {
   })
   if (revalidated.status !== 304) throw new Error(`Compiled service did not revalidate ${script} with 304`)
 
-  const appJs = await fetch(new URL("app.js", url), { signal: AbortSignal.timeout(5_000) })
-  if (
-    appJs.status !== 200 ||
-    !(appJs.headers.get("content-type") ?? "").includes("javascript") ||
-    (await appJs.text()).length === 0
-  )
-    throw new Error("Compiled service did not serve app.js")
-
-  const wasm = await fetch(new URL("app_bg.wasm", url), { signal: AbortSignal.timeout(5_000) })
-  const wasmBytes = new Uint8Array(await wasm.arrayBuffer())
-  if (
-    wasm.status !== 200 ||
-    !(wasm.headers.get("content-type") ?? "").includes("application/wasm") ||
-    wasmBytes.length < 4 ||
-    wasmBytes[0] !== 0x00 ||
-    wasmBytes[1] !== 0x61 ||
-    wasmBytes[2] !== 0x73 ||
-    wasmBytes[3] !== 0x6d
-  )
-    throw new Error("Compiled service did not serve a valid app_bg.wasm")
+  const stylesheet = html.match(/<link\b[^>]*\bhref="([^"?#]+\.css(?:\?[^"#]*)?)"/i)?.[1]
+  if (stylesheet) {
+    const css = await fetch(new URL(stylesheet, url), { signal: AbortSignal.timeout(5_000) })
+    if (css.status !== 200 || !css.headers.get("content-type")?.includes("text/css") || !(await css.text()))
+      throw new Error(`Compiled service did not serve ${stylesheet}`)
+  }
+  const route = await fetch(new URL("/workspace/example", url), { signal: AbortSignal.timeout(5_000) })
+  if (route.status !== 200 || (await route.text()) !== html)
+    throw new Error("Compiled web UI did not serve the shell on a deep link")
 }
 
 // Bun once bundled the WebSocket server away, so every upgrade failed only in the compiled binary.

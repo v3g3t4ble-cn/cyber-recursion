@@ -9,7 +9,7 @@ export type AssetMap = Readonly<Record<string, string | Uint8Array>>
 /** Each asset's brotli-compressed bytes, when the build embedded them. */
 export type BrotliMap = Readonly<Record<string, Uint8Array>>
 
-const DEFAULT_WEB_DIR = path.resolve(import.meta.dirname, "../../desktop/target/web")
+const DEFAULT_WEB_DIR = path.resolve(import.meta.dirname, "../../web/dist")
 
 export const load = Effect.fn("cli.app-assets.load")(function* () {
   const embedded = yield* Effect.tryPromise(() => import("virtual:opencode-app-assets")).pipe(
@@ -33,8 +33,8 @@ export const load = Effect.fn("cli.app-assets.load")(function* () {
   return { files: diskAssets(), brotli: undefined, immutable: false }
 })
 
-// Resolves local Rune Web assets on demand from OPENCODE_WEB_DIR (or packages/desktop/target/web), so a running dev
-// server picks up the first build, newly generated snippets, removed files, and overwritten bytes without restarting.
+// Resolves web assets on demand from OPENCODE_WEB_DIR (or packages/web/dist), so a running dev
+// server picks up the first build, newly generated chunks, removed files, and overwritten bytes without restarting.
 function diskAssets(): AssetMap {
   return new Proxy(
     {},

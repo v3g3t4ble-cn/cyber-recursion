@@ -101,8 +101,8 @@ const highlights = parse(releaseNotes)
 highlights.problems.forEach((problem) => console.warn(`Warning: ${problem}`))
 console.log(
   highlights.items.length
-    ? `TUI highlights will show:\n${highlights.items.map((item) => `  - ${item.title}`).join("\n")}`
-    : "TUI highlights will not show for this release",
+    ? `Release highlights will show:\n${highlights.items.map((item) => `  - ${item.title}`).join("\n")}`
+    : "Release highlights will not show for this release",
 )
 
 const answer = prompt(`Trigger the ${version} release? [y/N]`)
@@ -185,8 +185,8 @@ ${commits}
 Inspect every relevant commit and read its actual diff with \`git show <commit> -- ${pathspec}\`. The excluded folders
 are not part of OpenCode or its clients, so ignore any part of a commit in them. Do not use a whole-tree \`git diff\`
 between the endpoints, which includes V1 history merged into dev. Do not compare against V1 release tags or commits
-outside that range. Do not rely only on commit titles. Write a user-facing changelog with sections for Core, TUI,
-Desktop, SDK, and Extensions, omitting empty sections and changes that are entirely internal. Group bug fixes separately
+outside that range. Do not rely only on commit titles. Write a user-facing changelog with sections for Core, Web,
+CLI, SDK, and Extensions, omitting empty sections and changes that are entirely internal. Group bug fixes separately
 from improvements. Preserve community contributor attribution when it is available from merged pull requests, but never
 thank authors listed in .github/TEAM_MEMBERS. Leave out changes to the @opencode/ai package in packages/ai unless they
 change how OpenCode itself behaves for users; then describe only that OpenCode behavior.

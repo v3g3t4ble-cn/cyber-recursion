@@ -9,7 +9,6 @@
   sysctl,
   makeBinaryWrapper,
   ripgrep,
-  wayland,
   installShellFiles,
   versionCheckHook,
   writableTmpDirAsHomeHook,
@@ -62,18 +61,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       ''}
     done
 
-    # OpenTUI dlopens libwayland-client.so.0 for clipboard images.
-    mapfile -d $'\0' -t opentui_libs < <(find node_modules -type f -path '*/@opentui/core-linux-*/libopentui.so' ! -path '*/@opentui/core-linux-*-musl/*' -print0)
-    if [ "''${#opentui_libs[@]}" -eq 0 ]; then
-      echo "error: no @opentui/core glibc libopentui.so found under node_modules" >&2
-      exit 1
-    fi
-    for so in "''${opentui_libs[@]}"; do
-      echo "patching $so"
-      chmod u+w "$so"
-      patchelf --add-rpath "${lib.makeLibraryPath [ wayland ]}" "$so"
-    done
-
     # Skip missing or statically linked opencode-pty binaries (e.g. static musl).
     while IFS= read -r -d $'\0' bin; do
       if patchelf --print-interpreter "$bin" >/dev/null 2>&1; then
@@ -95,9 +82,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   buildPhase = ''
     runHook preBuild
 
+    bun run --cwd packages/web build
     cd ./packages/cli
-    # Headless CLI build until a dedicated Nix derivation builds packages/desktop/apps/web.
-    bun --bun ./script/build.ts --single --skip-install --skip-ripgrep --skip-web-ui
+    bun --bun ./script/build.ts --single --skip-install --skip-ripgrep
 
     runHook postBuild
   '';

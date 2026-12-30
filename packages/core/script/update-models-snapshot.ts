@@ -1,9 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Refreshes the bundled models.dev catalog snapshot at src/models-dev/snapshot.txt,
+ * Refreshes the models.dev fixture used by catalog tests and provider compatibility checks,
  * or writes it to the path given as the first argument.
- * The snapshot is the boot-time floor for the catalog when no cache entry exists
- * and fetching is disabled or unavailable; live fetch still refreshes on top.
  */
 import path from "node:path"
 import { committedSnapshot, fetchModelsSnapshot } from "./models-snapshot"

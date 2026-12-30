@@ -190,6 +190,9 @@ import type {
   ExperimentalMcpAppCallOutput,
   ExperimentalMcpClientTokenInput,
   ExperimentalMcpClientTokenOutput,
+  ExperimentalCredentialModelListOutput,
+  ExperimentalCredentialModelSaveInput,
+  ExperimentalCredentialModelSaveOutput,
   CredentialListOutput,
   CredentialCreateInput,
   CredentialCreateOutput,
@@ -199,6 +202,9 @@ import type {
   CredentialActivateOutput,
   CredentialRemoveInput,
   CredentialRemoveOutput,
+  ExperimentalProjectOverviewOutput,
+  ExperimentalProjectCreateInput,
+  ExperimentalProjectCreateOutput,
   ProjectListInput,
   ProjectListOutput,
   ProjectUpdateInput,
@@ -1445,6 +1451,36 @@ const adaptGroupExperimentalMcp = (raw: RawClient["server.mcp"]) => ({
   client: { token: EndpointExperimentalMcpClientToken(raw) },
 })
 
+const EndpointExperimentalCredentialModelList = (raw: RawClient["server.credential"]) => () =>
+  preserveEffect<ExperimentalCredentialModelListOutput>()(
+    raw["credential.model.list"]({}).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
+const EndpointExperimentalCredentialModelSave =
+  (raw: RawClient["server.credential"]) => (input: ExperimentalCredentialModelSaveInput) =>
+    preserveEffect<ExperimentalCredentialModelSaveOutput>()(
+      raw["credential.model.save"]({
+        payload: {
+          baseURL: input["baseURL"],
+          format: input["format"],
+          models: input["models"],
+          credentialID: input["credentialID"],
+          name: input["name"],
+          apiKey: input["apiKey"],
+        },
+      }).pipe(
+        Effect.mapError(mapClientError),
+        Effect.map((value) => value.data),
+      ),
+    )
+
+const adaptGroupExperimentalCredential = (raw: RawClient["server.credential"]) => ({
+  model: { list: EndpointExperimentalCredentialModelList(raw), save: EndpointExperimentalCredentialModelSave(raw) },
+})
+
 const EndpointCredentialList = (raw: RawClient["server.credential"]) => () =>
   preserveEffect<CredentialListOutput>()(
     raw["credential.list"]({}).pipe(
@@ -1495,6 +1531,20 @@ const adaptGroupCredential = (raw: RawClient["server.credential"]) => ({
   update: EndpointCredentialUpdate(raw),
   activate: EndpointCredentialActivate(raw),
   remove: EndpointCredentialRemove(raw),
+})
+
+const EndpointExperimentalProjectOverview = (raw: RawClient["server.project"]) => () =>
+  preserveEffect<ExperimentalProjectOverviewOutput>()(raw["project.overview"]({}).pipe(Effect.mapError(mapClientError)))
+
+const EndpointExperimentalProjectCreate =
+  (raw: RawClient["server.project"]) => (input: ExperimentalProjectCreateInput) =>
+    preserveEffect<ExperimentalProjectCreateOutput>()(
+      raw["project.create"]({ payload: { name: input["name"] } }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const adaptGroupExperimentalProject = (raw: RawClient["server.project"]) => ({
+  overview: EndpointExperimentalProjectOverview(raw),
+  create: EndpointExperimentalProjectCreate(raw),
 })
 
 const EndpointProjectList = (raw: RawClient["server.project"]) => (input?: ProjectListInput) =>
@@ -2563,6 +2613,8 @@ const adaptClient = (raw: RawClient) => {
       voice: adaptGroupExperimentalVoice(raw["server.voice"]),
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),
+      credential: adaptGroupExperimentalCredential(raw["server.credential"]),
+      project: adaptGroupExperimentalProject(raw["server.project"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),

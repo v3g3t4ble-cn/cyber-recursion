@@ -77,7 +77,10 @@ function acceptsExplicitGzip(header: string | undefined) {
   if (header === undefined) return false
   let quality: number | undefined
   for (const part of header.split(",")) {
-    const member = part.trim().toLowerCase().replace(/[ \t]*;[ \t]*/g, ";")
+    const member = part
+      .trim()
+      .toLowerCase()
+      .replace(/[ \t]*;[ \t]*/g, ";")
     if (member === "") continue
     const match = acceptEncodingMember.exec(member)
     if (match === null) return false
@@ -132,14 +135,18 @@ const compressEventStream = HttpMiddleware.make((app) =>
 )
 
 export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
-  options: ServerOptions,
+  options: ServerOptions & { readonly localNoAuth?: boolean },
   lifecycle?: Lifecycle<E, R>,
   transform?: Transform,
   remoteURLs?: () => ReadonlyArray<string>,
 ) {
   const password = options.password
-  if (!password) return yield* Effect.fail(new Error("Missing server password"))
   const hostname = options.hostname ?? "127.0.0.1"
+  if (options.localNoAuth && (hostname !== "127.0.0.1" || options.cors?.length || lifecycle || password !== undefined))
+    return yield* Effect.fail(
+      new Error("--local-no-auth requires 127.0.0.1 without CORS overrides or service registration"),
+    )
+  if (!options.localNoAuth && !password) return yield* Effect.fail(new Error("Missing server password"))
   const port = Option.fromNullishOr(options.port)
   const shutdown = yield* Latch.make()
   const status = yield* Status.make()
@@ -172,7 +179,7 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
         etagMiddleware,
         HttpMiddleware.compression({ compressible: isCompressible }),
         HttpMiddleware.cors({
-          allowedOrigins: (origin) => isAllowedCorsOrigin(origin, options),
+          allowedOrigins: (origin) => !options.localNoAuth && isAllowedCorsOrigin(origin, options),
           exposedHeaders: ["etag", "vary"],
           maxAge: 86_400,
         }),
@@ -296,7 +303,7 @@ function addressInUse(error: unknown) {
 }
 
 function dispatch(
-  password: string,
+  password: string | undefined,
   status: Status.Interface,
   application: Ref.Ref<Option.Option<App>>,
   machinesFlag: Ref.Ref<Effect.Effect<boolean>>,
@@ -304,24 +311,36 @@ function dispatch(
   urls: () => ReadonlyArray<string>,
   tmp: string,
 ): App {
-  const auth = ServerAuth.Config.of({ password: Option.some(password), username: "opencode" })
+  const auth = ServerAuth.Config.of({ password: Option.fromNullishOr(password), username: "opencode" })
   return Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
+    // Without a password, only the loopback preview's own origin may call the API from a browser.
+    if (password === undefined) {
+      const origin = request.headers.origin
+      const site = request.headers["sec-fetch-site"]
+      const local = urls()[0]
+      if (
+        `http://${request.headers.host}` !== local ||
+        (origin !== undefined && origin !== local) ||
+        site === "cross-site" ||
+        site === "same-site"
+      )
+        return HttpServerResponse.empty({ status: 403 })
+    }
     const url = rawRequestURL(request.url)
     const state = yield* status.current
     const app = yield* Ref.get(application)
     const machines = yield* Ref.get(machinesFlag)
     const ready = state.type === "ready" && Option.isSome(app)
     if (request.method === "GET" && url?.pathname === "/api/info" && !ready) {
-      if (!(yield* authorizedRequest(request, auth))) return unauthorizedResponse(request)
+      if (password !== undefined && !(yield* authorizedRequest(request, auth))) return unauthorizedResponse(request)
       return yield* infoResponse(status, version, urls, tmp)
     }
+    if (password === undefined) return ready ? yield* app.value : unavailable(state)
     const ticket =
       url !== undefined &&
       ((request.method === "GET" &&
-        (hasPtyConnectTicketURL(url) ||
-          hasPersistentPtyConnectTicketURL(url) ||
-          hasMcpClientTicketURL(url))) ||
+        (hasPtyConnectTicketURL(url) || hasPersistentPtyConnectTicketURL(url) || hasMcpClientTicketURL(url))) ||
         ((request.method === "GET" || request.method === "HEAD") && hasMachineFileTicketURL(url)))
     if (
       !(url !== undefined && isPairingConnectURL(url)) &&

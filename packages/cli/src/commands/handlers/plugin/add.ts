@@ -9,7 +9,6 @@ import { Host } from "@opencode/plugin/host"
 import { Commands } from "../../commands"
 import { Runtime } from "../../../framework/runtime"
 import { resolveConfigPath } from "../mcp/add"
-import { Config } from "../../../config"
 
 export default Runtime.handler(
   Commands.commands.plugin.commands.add,
@@ -18,54 +17,18 @@ export default Runtime.handler(
       return yield* Effect.fail(new Error("Plugin target must be an npm registry package or Git package specifier"))
     const npm = yield* Npm.Service
     const installed = yield* npm.add(input.package)
-    const entrypoints = Host.resolve(installed)
-    const target = configurationTarget(entrypoints)
-    if (!target)
-      return yield* Effect.fail(new Error(`Plugin package has no server, GUI, or TUI entrypoint: ${input.package}`))
-    const warning = legacyGuiWarning(input.package, entrypoints)
-    if (warning) process.stderr.write(warning + EOL)
-
-    if (target === "server") {
-      const global = yield* Global.Service
-      const configPath = yield* Effect.promise(() => resolveConfigPath(global.config))
-      const changed = yield* Effect.promise(() => writePluginConfig(configPath, input.package))
-      process.stdout.write(
-        changed
-          ? `Plugin "${input.package}" installed and added to ${configPath}${EOL}`
-          : `Plugin "${input.package}" is already configured in ${configPath}${EOL}`,
-      )
-      return
-    }
-
-    const config = yield* Config.Service
-    const info = yield* config.get()
-    const previous = yield* Effect.promise(() => configured(info.plugins, input.package))
-    yield* config.update((draft) => {
-      const plugins = (draft.plugins ??= [])
-      if (plugins.some((entry) => targetOf(entry) === input.package)) return
-      const index = plugins.findIndex((entry) => targetOf(entry) === previous)
-      if (index < 0) {
-        plugins.push(input.package)
-        return
-      }
-      const entry = plugins[index]
-      plugins[index] = typeof entry === "string" ? input.package : { ...entry, package: input.package }
-    })
-    process.stdout.write(`TUI plugin "${input.package}" installed and added to ${config.path}${EOL}`)
+    if (!Host.resolve(installed).server)
+      return yield* Effect.fail(new Error(`Plugin package has no server entrypoint: ${input.package}`))
+    const global = yield* Global.Service
+    const configPath = yield* Effect.promise(() => resolveConfigPath(global.config))
+    const changed = yield* Effect.promise(() => writePluginConfig(configPath, input.package))
+    process.stdout.write(
+      changed
+        ? `Plugin "${input.package}" installed and added to ${configPath}${EOL}`
+        : `Plugin "${input.package}" is already configured in ${configPath}${EOL}`,
+    )
   }),
 )
-
-// The server lists packages with a server or GUI part, and the TUI loads their TUI parts from that list; the desktop
-// app reads GUI parts only from the global opencode.json. Only a TUI-only package belongs in the TUI's own config.
-export function configurationTarget(entrypoints: Host.Entrypoints) {
-  if (entrypoints.server || entrypoints.gui) return "server" as const
-  if (entrypoints.tui) return "tui" as const
-}
-
-export function legacyGuiWarning(spec: string, entrypoints: Host.Entrypoints) {
-  if (entrypoints.gui?.format !== "legacy-cjs") return undefined
-  return `Warning: plugin "${spec}" exports a legacy CommonJS ./gui-experimental bundle that is no longer supported by OpenCode Desktop; export a Psychoscript plugin.toml manifest from ./gui-experimental instead.`
-}
 
 export async function writePluginConfig(configPath: string, spec: string) {
   const text = await readFile(configPath, "utf8").catch((error) => {

@@ -12,9 +12,6 @@ const forbidden = [
   "commit-mono-latin-400-normal",
   "noto-sans-symbols-symbols-400-normal",
   "noto-sans-math-math-400-normal",
-  // CommitMono-400-Regular.otf is legitimately shipped by Rune Web (packages/desktop/apps/web)
-  // as an optional user-selectable font; @fontsource/commit-mono and commit-mono-latin-400-normal
-  // above still catch leaked simulation font bundles.
   "NotoSansSymbols.ttf",
   "src/frontend/png.ts",
   "skia.darwin-",
@@ -31,15 +28,10 @@ export async function verifyArtifact(target: string) {
 
 export function verifySimulationGraph(inputs: Iterable<string>) {
   const modules = Array.from(inputs, (input) => input.replaceAll("\\", "/"))
-  const required = [
-    "/packages/simulation/src/frontend/simulation.ts",
-    "/packages/simulation/src/frontend/server.ts",
-    "/packages/simulation/src/control-server.ts",
-  ]
-  const missing = required.filter((input) => !modules.some((module) => module.endsWith(input)))
-  if (missing.length > 0) throw new Error(`Build graph is missing simulation bridge inputs: ${missing.join(", ")}`)
-  const leaked = modules.find((module) => module.includes("/packages/simulation/src/frontend/png."))
-  if (leaked) throw new Error(`Build graph contains Drive-only rendering input: ${leaked}`)
+  if (!modules.some((module) => module.endsWith("/packages/simulation/src/control-server.ts")))
+    throw new Error("Build graph is missing the backend simulation control server")
+  const leaked = modules.find((module) => module.includes("/packages/simulation/src/frontend/"))
+  if (leaked) throw new Error(`Build graph contains a terminal simulation renderer: ${leaked}`)
 }
 
 async function artifactFiles(target: string): Promise<string[]> {
