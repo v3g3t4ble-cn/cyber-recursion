@@ -27,6 +27,8 @@ export const registry = {
   machines: "Let a tool path name a machine, as in gpu:/work/train.py, and act on that machine's files and processes.",
   home_memory:
     "Give sessions a shared global memory/, docs/ and scripts/ workspace the agent can use freely, tidied by a daily maintenance session that reads recent conversations across projects.",
+  agent_memory:
+    "Enable persistent agent notes with private, session tree and workspace scopes. Off by default in every build. Opt in with OPENCODE_FLAGS=agent_memory or experimental.agent_memory: true.",
   project_overlay:
     "Load a personal config dir for each project from ~/.config/opencode/project/<project-id>/, read like an extra .opencode dir that ranks above the repo's own.",
   sqlite_fts:
@@ -59,7 +61,7 @@ export const ui: readonly Key[] = [
   "remote_gui_plugins",
 ]
 
-export const optInOnly: ReadonlySet<Key> = new Set(["todo", "model_speeds", "remote_gui_plugins"])
+export const optInOnly: ReadonlySet<Key> = new Set(["todo", "model_speeds", "agent_memory", "remote_gui_plugins"])
 
 /** Flags that stay off outside local and dev builds, whatever `OPENCODE_FLAGS` or config say. */
 export const localOnly: ReadonlySet<Key> = new Set()

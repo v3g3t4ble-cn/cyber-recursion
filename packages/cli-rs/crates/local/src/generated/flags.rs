@@ -14,6 +14,7 @@ pub const FLAGS: &[&str] = &[
     "codemode_agents",
     "machines",
     "home_memory",
+    "agent_memory",
     "project_overlay",
     "sqlite_fts",
     "portkey",
@@ -30,6 +31,7 @@ pub const FLAGS: &[&str] = &[
 pub const OPT_IN_ONLY: &[&str] = &[
     "todo",
     "model_speeds",
+    "agent_memory",
     "remote_gui_plugins",
 ];
 

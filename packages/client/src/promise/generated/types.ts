@@ -3163,6 +3163,7 @@ export type ConfigEntry =
           codemode_agents?: boolean
           machines?: boolean
           home_memory?: boolean
+          agent_memory?: boolean
           project_overlay?: boolean
           sqlite_fts?: boolean
           portkey?: boolean

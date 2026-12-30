@@ -34,6 +34,8 @@ export const Plugin = define({
         item.permissions.push({ action: "edit", resource: "*", effect: "deny" })
         item.permissions.push({ action: "edit", resource: path.join(directory, "*"), effect: "allow" })
         item.permissions.push({ action: "opencode_api", resource: "*", effect: "deny" })
+        item.permissions.push({ action: "opencode_memory_remember", resource: "*", effect: "deny" })
+        item.permissions.push({ action: "opencode_memory_forget", resource: "*", effect: "deny" })
       })
     })
 

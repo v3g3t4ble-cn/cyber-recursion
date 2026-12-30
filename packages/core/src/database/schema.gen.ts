@@ -38,6 +38,23 @@ const schema: Omit<DatabaseMigration.Imperative, "id"> = {
         );
       `)
       yield* tx.run(`
+        CREATE TABLE \`agent_memory\` (
+          \`namespace\` text NOT NULL,
+          \`key\` text NOT NULL,
+          \`owner_session_id\` text,
+          \`kind\` text NOT NULL,
+          \`content\` text NOT NULL,
+          \`version\` text NOT NULL,
+          \`agent\` text NOT NULL,
+          \`session_id\` text NOT NULL,
+          \`message_id\` text NOT NULL,
+          \`time_created\` integer NOT NULL,
+          \`time_updated\` integer NOT NULL,
+          CONSTRAINT \`agent_memory_pk\` PRIMARY KEY(\`namespace\`, \`key\`),
+          CONSTRAINT \`fk_agent_memory_owner_session_id_session_v2_id_fk\` FOREIGN KEY (\`owner_session_id\`) REFERENCES \`session_v2\`(\`id\`) ON DELETE CASCADE
+        );
+      `)
+      yield* tx.run(`
         CREATE TABLE \`artifact\` (
           \`id\` text PRIMARY KEY,
           \`project_id\` text NOT NULL,
@@ -454,6 +471,10 @@ const schema: Omit<DatabaseMigration.Imperative, "id"> = {
           CONSTRAINT \`fk_worktree_project_id_project_id_fk\` FOREIGN KEY (\`project_id\`) REFERENCES \`project\`(\`id\`) ON DELETE CASCADE
         );
       `)
+      yield* tx.run(
+        `CREATE INDEX \`agent_memory_recent_idx\` ON \`agent_memory\` (\`namespace\`,\`time_updated\`,\`key\`);`,
+      )
+      yield* tx.run(`CREATE INDEX \`agent_memory_owner_idx\` ON \`agent_memory\` (\`owner_session_id\`);`)
       yield* tx.run(`CREATE INDEX \`artifact_project_idx\` ON \`artifact\` (\`project_id\`,\`time_updated\`);`)
       yield* tx.run(`CREATE INDEX \`artifact_session_idx\` ON \`artifact\` (\`session_id\`);`)
       yield* tx.run(`CREATE INDEX \`automation_project_idx\` ON \`automation\` (\`project_id\`);`)
